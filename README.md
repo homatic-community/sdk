@@ -94,6 +94,7 @@ npm run docs:gen    # regenerates the reference sections of docs/
 
 Releases are automatic: bump the version in every `package.json` (with a `CHANGELOG.md` section) and merge to
 `main`. When CI passes, GitHub Actions tags `vX.Y.Z` and attaches the package tarballs, `homatic-runtime.js` and
-the schemas to a GitHub Release. Nothing is published to npm yet.
+the schemas to a GitHub Release, then opens a PR on `homatic-community/plugins` (base `dev`) switching it to the
+new release (needs the `PLUGINS_PR_TOKEN` secret in the `plugins-pr` environment). Nothing is published to npm yet.
 
 MIT licensed.

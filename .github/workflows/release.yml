@@ -1,6 +1,7 @@
 # Automatic: when ci passes on a push to main and package.json has a version without a tag yet, tag vX.Y.Z on
 # that commit and create a GitHub Release with the package tarballs, homatic-runtime.js, the schemas and
 # SHA256SUMS. Releasing = merging a version bump (with its CHANGELOG.md section) to main. Nothing goes to npm.
+# Then opens a PR on homatic-community/plugins (base dev) that switches it to the new release.
 name: release
 
 on:
@@ -21,6 +22,9 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+      tag: ${{ steps.version.outputs.tag }}
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
@@ -73,3 +77,43 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: gh release create "$TAG" release/* --target "$SHA" --title "$TAG" --notes-file notes.md
+
+  plugins-pr:
+    # Token: fine-grained PAT (or GitHub App token) for homatic-community/plugins only, with Contents and Pull
+    # requests read/write, stored as PLUGINS_PR_TOKEN in the environment plugins-pr (main only). A PAT (unlike
+    # GITHUB_TOKEN) makes the PR run the plugins repo's CI. No package code runs here: the lockfile is resolved
+    # with --package-lock-only --ignore-scripts; tests run in the plugins repo's CI on the PR.
+    needs: release
+    if: needs.release.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    environment: plugins-pr
+    permissions: {}
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      GH_TOKEN: ${{ secrets.PLUGINS_PR_TOKEN }}
+      REPO: homatic-community/plugins
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: homatic-community/plugins
+          ref: dev
+          token: ${{ secrets.PLUGINS_PR_TOKEN }}
+          persist-credentials: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Switch to the new SDK and open the PR
+        run: |
+          branch="sdk-$TAG"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "$branch already exists"; exit 0; fi
+          node registry/use-sdk.mjs "$TAG"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if git diff --quiet; then echo "plugins already on $TAG"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -qam "Use SDK $TAG"
+          git push -q origin "$branch"
+          gh pr create -R "$REPO" --base dev --head "$branch" --title "Use SDK $TAG" \
+            --body "Automatic PR from the SDK release [$TAG](https://github.com/homatic-community/sdk/releases/tag/$TAG). CI checks every plugin against the new SDK. Plugins only reach users with a new plugin version."
