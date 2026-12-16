@@ -4,3 +4,5 @@ dist/
 *.tgz
 *.tgz.sha256
 .DS_Store
+release/
+packages/cli/schemas/

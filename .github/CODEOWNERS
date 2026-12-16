@@ -1,0 +1,6 @@
+# Everything needs a maintainer review; these paths are the release pipeline and the contract with the app.
+*                 @istvanmakary
+/.github/         @istvanmakary
+/schemas/         @istvanmakary
+/scripts/         @istvanmakary
+/packages/runtime/ @istvanmakary

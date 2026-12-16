@@ -1,0 +1,77 @@
+# Manifest (`manifest.json`)
+
+> **Status:** experimental (manifest v1) · Available since: SDK 0.1
+
+Every plugin has a `manifest.json` at its root. It is validated against
+[`schemas/manifest.schema.json`](../schemas/manifest.schema.json) by `homatic validate`, by CI, and again by the
+app after download. Unknown fields are errors. Permissions are **default-deny**: anything not listed is
+refused. What each permission means is in [permissions.md](permissions.md).
+
+## Example
+
+```json
+{
+  "id": "hello",
+  "name": "Homatic Hello",
+  "version": "1.0.0",
+  "description": "A hello-world card: a sensor reading, a light switch, a tap counter and a greeting from a test integration.",
+  "author": { "name": "Homatic", "url": "https://homatic.app" },
+  "license": "MIT",
+  "source": "https://github.com/homatic-community/plugins/tree/main/plugins/hello",
+  "cardTypes": ["custom:homatic-hello-card"],
+  "sdk": "^0.1.0",
+  "permissions": {
+    "entities": { "fromConfig": true, "configKeys": ["sensor", "light"] },
+    "services": ["light.toggle"],
+    "storage": 4096,
+    "integrations": ["homatic_hello"]
+  }
+}
+```
+
+## Rules beyond the schema
+
+- `id` never changes; it is also the folder name in the plugins repo.
+- `version` must increase with every published change, and equal `package.json`'s `version`. Published
+  versions are immutable: the same version with different bytes is rejected.
+- `sdk` is a semver range. The app only offers versions whose range includes its runtime version
+  ([versioning.md](versioning.md)).
+- `name`, `description` and `author.name` are shown as plain text (never markdown) in the consent sheet;
+  control and bidi-override characters are stripped.
+- Changing `permissions` in an update makes the app ask the user again if the new set is larger
+  ([permissions.md](permissions.md#updates-and-re-consent)).
+
+## Field reference
+
+<!-- generated:manifest -->
+<!-- Do not edit: npm run docs:gen -->
+
+| Field | Required | Type | Meaning | Constraints |
+| --- | --- | --- | --- | --- |
+| `id` | yes | string | Unique plugin id; also the folder name in the plugins repo. Never changes. | pattern `^[a-z][a-z0-9-]{1,39}$` |
+| `name` | yes | string | Display name shown in the consent sheet and Settings. | min length 1, max length 40 |
+| `version` | yes | string | Semantic version (x.y.z, no pre-release tags). Must increase with every published change. | pattern `^(0\|[1-9][0-9]{0,3})\.(0\|[1-9][0-9]{0,3})\.(0\|[1-9][0-9]{0,3})$` |
+| `description` | yes | string | One or two plain-text sentences. | min length 1, max length 280 |
+| `author` | yes | object |  |  |
+| `author.name` | yes | string |  | min length 1, max length 60 |
+| `author.url` |  | string |  | pattern `^https://[^\s]{1,200}$` |
+| `license` | yes | string | SPDX license identifier, e.g. MIT or Apache-2.0. | pattern `^[A-Za-z0-9.+-]{2,40}$` |
+| `source` | yes | string | Public source URL (the plugin's folder in the plugins repo). | pattern `^https://[^\s]{1,200}$` |
+| `cardTypes` | yes | array of string | Lovelace card types this plugin renders, e.g. custom:homatic-hello-card. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
+| `sdk` | yes | string | SDK/runtime range the plugin was built for, e.g. ^0.1.0. | pattern `^[0-9.^~<>= ]+$`, max length 40 |
+| `permissions` | yes | object |  |  |
+| `permissions.entities` |  | object |  |  |
+| `permissions.entities.fromConfig` |  | boolean | Entities named in the card config (at configKeys) are readable. |  |
+| `permissions.entities.configKeys` |  | array of string | Config paths scanned for entity ids. Default: entity, entities[], entities[].entity, *.entity. | max 16 items, items: `^([a-z_][a-z0-9_]{0,39}\|\*)(\[\])?(\.[a-z_][a-z0-9_]{0,39}(\[\])?){0,3}$` |
+| `permissions.entities.related` |  | array of string | PLANNED: entities of these domains on the same device. Rejected until implemented. | max 8 items, items: `^[a-z_]{2,32}$` |
+| `permissions.entities.extra` |  | array of any | Fixed entities, always readable. | max 32 items |
+| `permissions.entities.sensitiveDomains` |  | array of `"lock"` \| `"alarm_control_panel"` \| `"camera"` \| `"person"` \| `"device_tracker"` \| `"cover"` \| `"siren"` | Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens). Shown separately in consent. | max 7 items |
+| `permissions.services` |  | array of string | domain.service calls the plugin may make. Targets must be allowed entities. | max 64 items, items: `^[a-z_][a-z0-9_]{0,63}\.[a-z_][a-z0-9_]{0,63}$` |
+| `permissions.servicesFromConfig` |  | object | Config keys whose `domain.service` strings are also allowed (e.g. tap_action.service). Dangerous domains are never granted. |  |
+| `permissions.servicesFromConfig.keys` | yes | array of string |  | max 8 items, items: `^[a-z_][a-z0-9_.\[\]]{0,80}$` |
+| `permissions.storage` |  | integer | Bytes of persistent key/value storage. | ≥ 0, ≤ 65536 |
+| `permissions.integrations` |  | array of string | Integration profiles (defined by the app) the plugin may use: WS requests, events and REST calls. | max 8 items, items: `^[a-z_][a-z0-9_]{1,40}$` |
+| `permissions.network` |  | object | PLANNED: https hosts the plugin may fetch from. Rejected until implemented. |  |
+| `permissions.network.domains` | yes | array of object |  | max 8 items |
+
+<!-- /generated -->
