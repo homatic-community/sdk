@@ -32,7 +32,7 @@ export interface Rendered {
   /** Every node of `type`, in tree order. */
   findAll(type: string): TreeNode[];
   find(type: string, predicate?: (n: TreeNode) => boolean): TreeNode;
-  /** A node whose text contains `text`. */
+  /** The node whose text is `text` (else the first one containing it). */
   getByText(text: string): TreeNode;
   text(n?: TreeNode): string;
   toString(): string;
@@ -147,7 +147,8 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       return n;
     },
     getByText(text) {
-      const n = all().find((x) => x.type !== "#text" && x.children.some((c) => c.type === "#text") && textOf(x).includes(text));
+      const labelled = all().filter((x) => x.type !== "#text" && x.children.some((c) => c.type === "#text"));
+      const n = labelled.find((x) => textOf(x) === text) ?? labelled.find((x) => textOf(x).includes(text));
       if (!n) throw new Error(`no text "${text}" in\n${r.toString()}`);
       return n;
     },
