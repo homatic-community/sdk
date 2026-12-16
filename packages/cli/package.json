@@ -1,0 +1,32 @@
+{
+  "name": "@homatic/cli",
+  "version": "0.1.0",
+  "description": "homatic build / validate / pack.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "bin",
+    "schemas"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/homatic-community/homatic-sdk.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "homatic": "./bin/homatic.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2"
+  },
+  "types": "./src/index.d.mts"
+}

@@ -1,0 +1,12 @@
+export declare const CLI_VERSION: string;
+export declare const RUNTIME_VERSION: string;
+export declare const LIMITS: { maxBundleBytes: number; maxPackageBytes: number; maxAssetBytes: number; maxFiles: number };
+export declare function build(dir: string): Promise<{ bytes: number; sha256: string }>;
+export declare function validate(dir: string, opts?: { prod?: boolean }): { errors: string[]; warnings: string[]; manifest?: Record<string, unknown> };
+export declare function pack(dir: string): { file: string; sha256: string; size: number; id: string; version: string };
+export declare function tgz(files: { name: string; data: Uint8Array }[]): Buffer;
+export declare function untgz(buf: Uint8Array): Promise<{ name: string; data: Buffer }[]>;
+export declare function satisfies(version: string, range: string): boolean;
+export declare function validateSchema(schema: unknown, value: unknown): string[];
+export declare function manifestSchema(): Record<string, unknown>;
+export declare function profiles(): Record<string, { debugOnly?: boolean; version: number; consent: string; status: string }>;

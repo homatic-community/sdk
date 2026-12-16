@@ -1,0 +1,28 @@
+{
+  "name": "@homatic/sdk",
+  "version": "0.1.0",
+  "description": "Primitives and hooks for Homatic plugins.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./internal": "./src/internal.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/homatic-community/homatic-sdk.git",
+    "directory": "packages/sdk"
+  },
+  "dependencies": {
+    "@homatic/renderer": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

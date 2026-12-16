@@ -1,0 +1,73 @@
+import type { JSONValue } from "./bridge.ts";
+
+/** An entity as Home Assistant's frontend sees it. */
+export interface HassEntity {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, JSONValue>;
+  last_changed: string;
+  last_updated: string;
+}
+
+export interface Theme {
+  colorScheme: "light" | "dark";
+}
+
+/** What the host pushes into a root: a full snapshot on mount, then patches. */
+export interface StatePatch {
+  config?: Record<string, JSONValue>;
+  /** entity_id → new state, or `null` when the entity is gone or no longer allowed. */
+  entities?: Record<string, HassEntity | null>;
+  theme?: Theme;
+  /** Bumped by the host on every reconnect; `useRequest` refetches. */
+  epoch?: number;
+}
+
+type Listener = () => void;
+
+/** Plugin-wide key/value data; every root of the plugin shares it. */
+export class SharedStorage {
+  data: Record<string, JSONValue>;
+  private listeners = new Set<Listener>();
+  constructor(data: Record<string, JSONValue> = {}) { this.data = data; }
+  set(key: string, value: JSONValue) {
+    const next = { ...this.data };
+    if (value === null) delete next[key]; else next[key] = value;
+    this.data = next;
+    this.listeners.forEach((l) => l());
+  }
+  subscribe = (l: Listener) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
+}
+
+/** One card's state. Hooks read it through `useSyncExternalStore`. */
+export class RootStore {
+  config: Record<string, JSONValue> = {};
+  entities: Record<string, HassEntity> = {};
+  theme: Theme = { colorScheme: "light" };
+  epoch = 0;
+  private listeners = new Set<Listener>();
+  private events = new Map<number, (data: JSONValue) => void>();
+
+  constructor(readonly storage: SharedStorage) {}
+
+  apply(p: StatePatch) {
+    if (p.config) this.config = p.config;
+    if (p.theme) this.theme = p.theme;
+    if (p.epoch !== undefined) this.epoch = p.epoch;
+    if (p.entities) {
+      const next = { ...this.entities };
+      for (const [id, e] of Object.entries(p.entities)) {
+        if (e) next[id] = e; else delete next[id];
+      }
+      this.entities = next;
+    }
+    this.listeners.forEach((l) => l());
+  }
+
+  subscribe = (l: Listener) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
+
+  onEvent(sub: number, handler: (data: JSONValue) => void) { this.events.set(sub, handler); }
+  offEvent(sub: number) { this.events.delete(sub); }
+  /** Delivers a subscription event (called by the runtime). */
+  emit(sub: number, data: JSONValue) { this.events.get(sub)?.(data); }
+}

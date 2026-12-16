@@ -1,0 +1,16 @@
+{
+  "$comment": "Integration profiles available in the Homatic app. The app's Swift code is the source of truth (HANative/Plugins/Capabilities/IntegrationProfiles.swift); this list documents them and lets CI reject unknown names.",
+  "profiles": {
+    "homatic_hello": {
+      "version": 1,
+      "status": "experimental",
+      "debugOnly": true,
+      "since": "SDK 0.1 / app 0.x (DEBUG builds only)",
+      "description": "Mock integration used by the hello-world plugin and the SDK tests. Only exists in mock and demo servers.",
+      "consent": "Read a greeting from the Homatic Hello test integration and send it waves for the card's entities.",
+      "ws": [{ "type": "homatic_hello/greeting", "fields": "none" }],
+      "events": ["homatic_hello_updated"],
+      "rest": [{ "method": "POST", "path": "homatic_hello/wave", "body": "{ entity_id: <allowed entity> }" }]
+    }
+  }
+}

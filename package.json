@@ -1,0 +1,38 @@
+{
+  "name": "homatic-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Homatic plugin SDK: React components rendered natively by the Homatic iOS app.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/renderer",
+    "packages/sdk",
+    "packages/runtime",
+    "packages/testing",
+    "packages/cli"
+  ],
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "build": "node packages/runtime/build.mjs && node scripts/gen-schemas.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "node scripts/lint.mjs",
+    "test": "vitest run",
+    "docs:gen": "node scripts/docs-gen.mjs",
+    "repro": "node scripts/repro.mjs",
+    "release:pack": "node scripts/release-pack.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react-reconciler": "0.34.1",
+    "@types/react": "19.3.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-reconciler": "0.34.0",
+    "scheduler": "0.28.0"
+  }
+}

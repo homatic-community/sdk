@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homatic.app/schemas/manifest.v1.json",
+  "title": "Homatic plugin manifest (v1)",
+  "description": "manifest.json at the root of every plugin. Permissions are default-deny: anything not listed here is refused by the app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "description", "author", "license", "source", "cardTypes", "sdk", "permissions"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$", "description": "Unique plugin id; also the folder name in the plugins repo. Never changes." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Display name shown in the consent sheet and Settings." },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$", "description": "Semantic version (x.y.z, no pre-release tags). Must increase with every published change." },
+    "description": { "type": "string", "minLength": 1, "maxLength": 280, "description": "One or two plain-text sentences." },
+    "author": {
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "url": { "type": "string", "pattern": "^https://[^\\s]{1,200}$" }
+      }
+    },
+    "license": { "type": "string", "pattern": "^[A-Za-z0-9.+-]{2,40}$", "description": "SPDX license identifier, e.g. MIT or Apache-2.0." },
+    "source": { "type": "string", "pattern": "^https://[^\\s]{1,200}$", "description": "Public source URL (the plugin's folder in the plugins repo)." },
+    "cardTypes": {
+      "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^custom:[a-z0-9][a-z0-9-]{1,60}$" },
+      "description": "Lovelace card types this plugin renders, e.g. custom:homatic-hello-card."
+    },
+    "sdk": { "type": "string", "maxLength": 40, "pattern": "^[0-9.^~<>= ]+$", "description": "SDK/runtime range the plugin was built for, e.g. ^0.1.0." },
+    "permissions": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "entities": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "fromConfig": { "type": "boolean", "description": "Entities named in the card config (at configKeys) are readable." },
+            "configKeys": {
+              "type": "array", "maxItems": 16, "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^([a-z_][a-z0-9_]{0,39}|\\*)(\\[\\])?(\\.[a-z_][a-z0-9_]{0,39}(\\[\\])?){0,3}$" },
+              "description": "Config paths scanned for entity ids. Default: entity, entities[], entities[].entity, *.entity."
+            },
+            "related": { "type": "array", "maxItems": 8, "items": { "type": "string", "pattern": "^[a-z_]{2,32}$" }, "description": "PLANNED: entities of these domains on the same device. Rejected until implemented." },
+            "extra": { "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/entityId" }, "description": "Fixed entities, always readable." }
+          }
+        },
+        "services": {
+          "type": "array", "maxItems": 64, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z_][a-z0-9_]{0,63}\\.[a-z_][a-z0-9_]{0,63}$" },
+          "description": "domain.service calls the plugin may make. Targets must be allowed entities."
+        },
+        "servicesFromConfig": {
+          "type": "object", "additionalProperties": false, "required": ["keys"],
+          "properties": { "keys": { "type": "array", "maxItems": 8, "items": { "type": "string", "pattern": "^[a-z_][a-z0-9_.\\[\\]]{0,80}$" } } },
+          "description": "Config keys whose `domain.service` strings are also allowed (e.g. tap_action.service). Dangerous domains are never granted."
+        },
+        "storage": { "type": "integer", "minimum": 0, "maximum": 65536, "description": "Bytes of persistent key/value storage." },
+        "integrations": {
+          "type": "array", "maxItems": 8, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z_][a-z0-9_]{1,40}$" },
+          "description": "Integration profiles (defined by the app) the plugin may use: WS requests, events and REST calls."
+        },
+        "network": {
+          "type": "object", "additionalProperties": false, "required": ["domains"],
+          "properties": {
+            "domains": {
+              "type": "array", "maxItems": 8,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["host", "purpose"],
+                "properties": {
+                  "host": { "type": "string", "pattern": "^([a-z0-9-]{1,63}\\.)+[a-z]{2,24}$" },
+                  "purpose": { "type": "string", "minLength": 1, "maxLength": 120 }
+                }
+              }
+            }
+          },
+          "description": "PLANNED: https hosts the plugin may fetch from. Rejected until implemented."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "entityId": { "type": "string", "pattern": "^[a-z_][a-z0-9_]{0,63}\\.[a-z0-9_]{1,128}$" }
+  }
+}

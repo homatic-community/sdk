@@ -1,0 +1,13 @@
+{
+  "name": "@homatic/renderer",
+  "version": "0.1.0",
+  "description": "React reconciler emitting the Homatic op protocol.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "files": ["src", "README.md"],
+  "repository": { "type": "git", "url": "https://github.com/homatic-community/homatic-sdk.git", "directory": "packages/renderer" },
+  "peerDependencies": { "react": "19.3.1", "react-reconciler": "0.34.0" }
+}

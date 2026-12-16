@@ -1,0 +1,54 @@
+/** JSON values crossing the bridge. */
+export type JSONValue = null | boolean | number | string | JSONValue[] | { [k: string]: JSONValue };
+
+/** What a plugin can ask the host for. Every request is checked against the card's permissions. */
+export type RequestKind =
+  /** `{domain, service, data?, target?}` → `null` */
+  | "service"
+  /** `{key, value}` (value `null` deletes) → `null` */
+  | "storage.set"
+  /** `{profile, message}` → the WS result, filtered by the profile */
+  | "ws"
+  /** `{profile, eventType}` → `{subscription}`; events arrive via `RootStore.emit` */
+  | "subscribe"
+  /** `{subscription}` → `null` */
+  | "unsubscribe"
+  /** `{profile, method, path, body}` → the JSON response, filtered by the profile */
+  | "rest";
+
+/**
+ * The plugin's only way out of its sandbox. In the app it is backed by the frozen `__host` object;
+ * in tests by `@homatic/testing`'s mock. Requests reject with a `HomaticError`.
+ */
+export interface HostBridge {
+  request(rootId: number, kind: RequestKind, payload: JSONValue): Promise<JSONValue>;
+  log(level: "debug" | "info" | "warn" | "error", message: string): void;
+}
+
+export type ErrorCode =
+  /** Not allowed by the plugin's permissions (or the card's config). */
+  | "EDENIED"
+  /** Home Assistant rejected the call or it failed in transit. */
+  | "EFAILED"
+  /** Malformed request (wrong types, too large). */
+  | "EINVALID"
+  /** A rate, count or size limit was hit. */
+  | "ELIMIT"
+  /** Not connected, or the plugin is being shut down. */
+  | "EUNAVAILABLE";
+
+export class HomaticError extends Error {
+  readonly code: ErrorCode;
+  constructor(code: ErrorCode, message?: string) {
+    super(message ?? code);
+    this.code = code;
+    this.name = "HomaticError";
+  }
+}
+
+export function toHomaticError(e: unknown): HomaticError {
+  if (e instanceof HomaticError) return e;
+  const code = typeof e === "string" ? e : (e as { code?: string })?.code;
+  const known: ErrorCode[] = ["EDENIED", "EFAILED", "EINVALID", "ELIMIT", "EUNAVAILABLE"];
+  return new HomaticError(known.includes(code as ErrorCode) ? (code as ErrorCode) : "EFAILED");
+}
