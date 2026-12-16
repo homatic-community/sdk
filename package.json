@@ -1,6 +1,6 @@
 {
   "name": "homatic-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Homatic plugin SDK: React components rendered natively by the Homatic iOS app.",
   "license": "MIT",

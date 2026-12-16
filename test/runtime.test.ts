@@ -119,7 +119,7 @@ describe("cli", () => {
       const r = validate(tmp, { prod: true });
       expect(r.errors.join("\n")).toMatch(/network is planned/);
       expect(r.errors.join("\n")).toMatch(/unknown profile "nope"/);
-      expect(r.errors.join("\n")).toMatch(/"homatic_hello" exists only in DEBUG/);
+      expect(r.errors.join("\n")).not.toMatch(/homatic_hello/); // a known profile, allowed on prod since 0.1.1
       expect(r.errors.join("\n")).toMatch(/script "postinstall"/);
       expect(r.errors.join("\n")).toMatch(/lodash.*exact version/);
     } finally { fs.rmSync(tmp, { recursive: true }); }

@@ -4,9 +4,9 @@
     "homatic_hello": {
       "version": 1,
       "status": "experimental",
-      "debugOnly": true,
-      "since": "SDK 0.1 / app 0.x (DEBUG builds only)",
-      "description": "Mock integration used by the hello-world plugin and the SDK tests. Only exists in mock and demo servers.",
+      "debugOnly": false,
+      "since": "SDK 0.1 / app 0.x (all builds from SDK 0.1.1)",
+      "description": "Test integration used by the hello-world plugin and the SDK tests. Only exists in mock and demo servers; on a real Home Assistant its calls simply fail.",
       "consent": "Read a greeting from the Homatic Hello test integration and send it waves for the card's entities.",
       "ws": [{ "type": "homatic_hello/greeting", "fields": "none" }],
       "events": ["homatic_hello_updated"],

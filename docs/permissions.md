@@ -123,9 +123,9 @@ Hooks: [`useRequest`](hooks.md#userequest), [`useSubscription`](hooks.md#usesubs
 
 #### `homatic_hello`
 
-Status: **experimental** · version 1 · since SDK 0.1 / app 0.x (DEBUG builds only) · **DEBUG builds only (can't be published to prod)**
+Status: **experimental** · version 1 · since SDK 0.1 / app 0.x (all builds from SDK 0.1.1)
 
-Mock integration used by the hello-world plugin and the SDK tests. Only exists in mock and demo servers.
+Test integration used by the hello-world plugin and the SDK tests. Only exists in mock and demo servers; on a real Home Assistant its calls simply fail.
 
 Consent text: “Read a greeting from the Homatic Hello test integration and send it waves for the card's entities.”
 

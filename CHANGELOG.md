@@ -4,6 +4,14 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.1.1
+
+Protocol 1.
+
+**Changed**
+- Integration profile `homatic_hello` is no longer DEBUG-only: plugins using it can be published to prod. It still
+  only does something on mock and demo servers.
+
 ## 0.1.0
 
 First preview, protocol 1.
