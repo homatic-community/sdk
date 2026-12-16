@@ -8,6 +8,6 @@
   "types": "./src/index.ts",
   "exports": { ".": "./src/index.ts", "./dist/homatic-runtime.js": "./dist/homatic-runtime.js", "./dist/runtime.manifest.json": "./dist/runtime.manifest.json" },
   "files": ["src", "README.md", "dist", "build.mjs"],
-  "repository": { "type": "git", "url": "https://github.com/homatic-community/homatic-sdk.git", "directory": "packages/runtime" },
+  "repository": { "type": "git", "url": "https://github.com/homatic-community/sdk.git", "directory": "packages/runtime" },
   "dependencies": { "@homatic/renderer": "0.1.0", "@homatic/sdk": "0.1.0" }
 }

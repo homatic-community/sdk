@@ -105,7 +105,7 @@ export function validate(dir, { prod = false } = {}) {
     }
     for (const field of ["dependencies", "devDependencies", "optionalDependencies"]) {
       for (const [name, spec] of Object.entries(pkg[field] ?? {})) {
-        const exact = /^\d+\.\d+\.\d+$/.test(spec) || /^https:\/\/github\.com\/homatic-community\/homatic-sdk\/releases\/download\/v\d+\.\d+\.\d+\/[\w.-]+\.tgz$/.test(spec);
+        const exact = /^\d+\.\d+\.\d+$/.test(spec) || /^https:\/\/github\.com\/homatic-community\/sdk\/releases\/download\/v\d+\.\d+\.\d+\/[\w.-]+\.tgz$/.test(spec);
         if (!exact) errors.push(`package.json ${field}.${name}: "${spec}" must be an exact version (or an SDK release tarball URL)`);
       }
     }

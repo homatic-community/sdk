@@ -8,6 +8,6 @@
   "types": "./src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "files": ["src", "README.md"],
-  "repository": { "type": "git", "url": "https://github.com/homatic-community/homatic-sdk.git", "directory": "packages/renderer" },
+  "repository": { "type": "git", "url": "https://github.com/homatic-community/sdk.git", "directory": "packages/renderer" },
   "peerDependencies": { "react": "19.3.1", "react-reconciler": "0.34.0" }
 }

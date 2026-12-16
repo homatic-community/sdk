@@ -5,7 +5,7 @@
   "description": "Test fixture.",
   "author": { "name": "Homatic" },
   "license": "MIT",
-  "source": "https://github.com/homatic-community/homatic-sdk",
+  "source": "https://github.com/homatic-community/sdk",
   "cardTypes": ["custom:mini-card"],
   "sdk": "^0.1.0",
   "permissions": { "entities": { "fromConfig": true }, "services": ["light.toggle"] }
