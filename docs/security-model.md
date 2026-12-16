@@ -86,7 +86,8 @@ deleted on sign-out, server switch and plugin removal. Plugin bundles are exclud
   checks out PR code and escapes everything it prints.
 - Workflows declare `permissions: {}` and grant per job; actions are pinned by commit SHA; checkouts don't
   persist credentials; release workflows use no caches.
-- Signing keys live in GitHub environments limited to `main`; prod signing requires a reviewer. The sign job
+- Signing keys live in GitHub environments: the staging key only on `dev`, the prod key only on `main` with a
+  required reviewer. Uploads use per-channel tokens of the registry Worker, scoped the same way. The sign job
   prints the exact bytes it signs.
 - `main` can't be force-pushed or deleted; tags are protected; releases are immutable; gitleaks runs on every
   push.

@@ -7,16 +7,22 @@ builds, signs and publishes them. There is no other way to get code into the app
 artifacts signed with Homatic's keys, and only for card types already on the user's dashboard.
 
 ```
-PR ──► CI (tests, validate, reproducible pack, permission diff)
-        │ review + merge
-        ▼
-main ──► CI again ──► release: rebuild, compare sha ──► sign (staging key) ──► R2 staging channel
-                                                              │ maintainer runs "promote"
-                                                              ▼
-                                 same bytes ──► sign (prod key, approval) ──► R2 prod channel ──► users
+PR → dev ──► CI (tests, validate, reproducible pack, permission diff)
+              │ review + merge into dev
+              ▼
+dev ──► CI again ──► release: rebuild, compare sha ──► sign (staging key) ──► staging channel (Debug builds)
+              │ maintainer merges dev → main
+              ▼
+main ──► "promote" id@version (commit must be on main)
+              ▼
+       same bytes ──► sign (prod key, approval) ──► prod channel ──► users
 ```
 
+`main` never releases by itself: it marks what may go to prod.
+
 ## 1. Prepare the pull request
+
+Open it against `dev`.
 
 - Bump `version` in **both** `manifest.json` and `package.json` (CI fails otherwise). Versions are immutable.
 - Add a `CHANGELOG.md` entry.
@@ -59,7 +65,7 @@ A maintainer reviews the code, the permission diff and the README. The checklist
 
 ## 4. Release (automatic, to staging)
 
-When the merge commit passes CI on `main`, the **release** workflow:
+When a push to `dev` passes CI, the **release** workflow (environments limited to `dev`):
 
 1. Rebuilds every plugin from that commit on a fresh runner, without caches.
 2. Compares each `.tgz` sha256 with the one CI recorded for the same commit. Any mismatch stops the release:
@@ -67,15 +73,16 @@ When the merge commit passes CI on `main`, the **release** workflow:
 3. Signs new versions with the **staging** key (GitHub environment `plugin-signing-staging`), adds them to
    the staging index (signature, sequence + 1, 7-day expiry, revocations merged), and verifies the result
    the way the app does.
-4. Uploads to R2: `registry/staging/plugins/<id>/<version>/plugin.tgz(.sig)` (never overwrites), then
-   `registry/staging/index.json(.sig)`.
+4. Uploads through the registry Worker with the staging token: `registry/staging/plugins/<id>/<version>/plugin.tgz(.sig)`
+   (write-once), then `registry/staging/index.json(.sig)`.
 5. Tags `<id>@<version>` and creates a GitHub Release.
 
-Debug builds of the app can install from staging (Profile → Community extensions → Channel).
+Debug builds of the app use staging by default (Profile → Community extensions → Debug → Registry).
 
 ## 5. Promote to prod (manual, reviewed)
 
-A maintainer runs **promote** (`id`, `version`). It downloads the staging artifact, verifies it against the
+After merging `dev` into `main`, a maintainer runs **promote** (`id`, `version`). It refuses a version whose
+commit isn't on `main`, downloads the staging artifact, verifies it against the
 staging index, then waits for approval in the `plugin-signing` environment. After approval it signs the
 **same bytes** with the prod key, updates the prod index and catalog page, and uploads to
 `registry/prod/`. Prod builds of the app only trust the prod key.
