@@ -13,12 +13,12 @@ PR → dev ──► CI (tests, validate, reproducible pack, permission diff)
 dev ──► CI again ──► release: rebuild, compare sha ──► sign (staging key) ──► staging channel (Debug builds)
               │ maintainer merges dev → main
               ▼
-main ──► "promote" id@version (commit must be on main)
+main ──► promote (automatic): newest staging version per plugin whose tag is on main
               ▼
-       same bytes ──► sign (prod key, approval) ──► prod channel ──► users
+       same bytes ──► sign (prod key) ──► prod channel ──► users
 ```
 
-`main` never releases by itself: it marks what may go to prod.
+Merging `dev` into `main` is the prod approval.
 
 ## 1. Prepare the pull request
 
@@ -65,7 +65,7 @@ A maintainer reviews the code, the permission diff and the README. The checklist
 
 ## 4. Release (automatic, to staging)
 
-When a push to `dev` passes CI, the **release** workflow (environments limited to `dev`):
+When a push to `dev` passes CI, the **release** workflow:
 
 1. Rebuilds every plugin from that commit on a fresh runner, without caches.
 2. Compares each `.tgz` sha256 with the one CI recorded for the same commit. Any mismatch stops the release:
@@ -79,13 +79,14 @@ When a push to `dev` passes CI, the **release** workflow (environments limited t
 
 Debug builds of the app use staging by default (Profile → Community extensions → Debug → Registry).
 
-## 5. Promote to prod (manual, reviewed)
+## 5. Promote to prod (automatic after merging to `main`)
 
-After merging `dev` into `main`, a maintainer runs **promote** (`id`, `version`). It refuses a version whose
-commit isn't on `main`, downloads the staging artifact, verifies it against the
-staging index, then waits for approval in the `plugin-signing` environment. After approval it signs the
-**same bytes** with the prod key, updates the prod index and catalog page, and uploads to
-`registry/prod/`. Prod builds of the app only trust the prod key.
+When a maintainer merges `dev` into `main`, **promote** runs by itself. For each plugin it takes the newest
+staging version whose tag is on `main`, if that is newer than what prod has (versions in between are skipped;
+never a downgrade). For each one it rebuilds the tag under prod rules, downloads the staging artifact, verifies it
+against the staging index and requires identical bytes. Then it signs those **same bytes** with the prod key,
+updates the prod index and catalog page, and uploads to `registry/prod/`. Prod builds of the app only trust the
+prod key. A maintainer can also run promote by hand (`id`, `version`) to retry or pick a version.
 
 ## 6. Updates
 

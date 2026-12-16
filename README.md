@@ -92,7 +92,8 @@ npm run repro       # builds twice, fails unless byte-identical
 npm run docs:gen    # regenerates the reference sections of docs/
 ```
 
-Releases: push a tag `vX.Y.Z` (equal to `package.json`) → GitHub Actions builds and attaches the package
-tarballs, `homatic-runtime.js` and the schemas to a GitHub Release. Nothing is published to npm yet.
+Releases are automatic: bump the version in every `package.json` (with a `CHANGELOG.md` section) and merge to
+`main`. When CI passes, GitHub Actions tags `vX.Y.Z` and attaches the package tarballs, `homatic-runtime.js` and
+the schemas to a GitHub Release. Nothing is published to npm yet.
 
 MIT licensed.
