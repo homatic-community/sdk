@@ -67,6 +67,15 @@ const { colorScheme } = useTheme();   // "light" | "dark"
 
 Usually unnecessary: colour tokens adapt automatically ([styling-and-theme.md](styling-and-theme.md)).
 
+## useLocale
+
+```ts
+const { language, uses24h } = useLocale();   // e.g. { language: "hu", uses24h: true }
+```
+
+The app's language (BCP 47 code, follows the app's language setting) and clock format, for strings and times the
+plugin formats itself. Since SDK 0.1.2; use `"sdk": "^0.1.2"` in the manifest when you rely on it.
+
 ## useRequest
 
 ```ts

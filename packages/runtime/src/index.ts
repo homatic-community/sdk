@@ -9,7 +9,7 @@ import { createRenderer, PROTOCOL_VERSION } from "@homatic/renderer";
 import { RootContext, RootStore, SharedStorage, HomaticError, type HomaticRoot, type StatePatch } from "@homatic/sdk/internal";
 import type { HostBridge, JSONValue, RequestKind } from "@homatic/sdk";
 
-export const RUNTIME_VERSION = "0.1.1";
+export const RUNTIME_VERSION = "0.1.2";
 
 let component: React.ComponentType | null = null;
 const roots = new Map<number, HomaticRoot>();
@@ -61,7 +61,7 @@ const api = Object.freeze({
   },
   isDefined() { return component !== null; },
 
-  /** init: {config, entities, theme, epoch, storage} */
+  /** init: {config, entities, theme, locale, epoch, storage} */
   mount(rootId: number, initJSON: string) {
     if (!component) throw new Error("no plugin defined");
     if (roots.has(rootId)) return;
@@ -73,7 +73,7 @@ const api = Object.freeze({
     roots.set(rootId, root);
     renderer.render(rootId, React.createElement(Root, { root }));
   },
-  /** A state patch (entities, config, theme, epoch). */
+  /** A state patch (entities, config, theme, locale, epoch). */
   pushState(rootId: number, patchJSON: string) {
     const root = roots.get(rootId);
     const patch = parse(patchJSON) as StatePatch | undefined;

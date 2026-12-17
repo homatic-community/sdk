@@ -1,6 +1,6 @@
 {
   "name": "@homatic/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "homatic build / validate / pack.",
   "license": "MIT",
   "type": "module",

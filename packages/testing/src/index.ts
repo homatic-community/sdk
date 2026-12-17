@@ -20,6 +20,7 @@ export interface RenderOptions {
   manifest?: { permissions?: { services?: string[]; storage?: number; integrations?: string[] } };
   storage?: Record<string, JSONValue>;
   theme?: { colorScheme: "light" | "dark" };
+  locale?: { language: string; uses24h: boolean };
   integrations?: Record<string, MockIntegration>;
   /** Make every service call fail with this code. */
   serviceError?: "EFAILED" | "EDENIED";
@@ -120,7 +121,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
 
   const entities: Record<string, HassEntity> = {};
   for (const [id, e] of Object.entries(opts.entities ?? {})) entities[id] = toEntity(id, e);
-  store.apply({ config: opts.config ?? {}, entities, theme: opts.theme ?? { colorScheme: "light" }, epoch: 1 });
+  store.apply({ config: opts.config ?? {}, entities, theme: opts.theme ?? { colorScheme: "light" }, locale: opts.locale ?? { language: "en", uses24h: true }, epoch: 1 });
   const root = { rootId: 1, bridge, store };
   renderer.render(1, createElement(RootContext.Provider, { value: root }, createElement(Component)));
 

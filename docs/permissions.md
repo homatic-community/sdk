@@ -107,6 +107,10 @@ must be readable by the card, and area/device/label targets and templates are de
 REST calls go only to the connected HA server, to the exact path, and never follow redirects. The plugin never
 sees the access token.
 
+Some profiles also **derive** access from their responses. For example, `scheduler` makes the switch entity of each
+schedule the card may see readable for that card (so it can show and toggle it), and only schedules the card has
+seen can be edited. The derived access never reaches beyond what the profile's filter let through.
+
 A profile is versioned. If an app update widens a profile, users of plugins with that profile are asked
 again.
 
@@ -134,6 +138,21 @@ Consent text: “Read a greeting from the Homatic Hello test integration and sen
 | WS request | `homatic_hello/greeting` | fields: none |
 | Event subscription | `homatic_hello_updated` | payload filtered to the card's entities |
 | REST | `POST /api/homatic_hello/wave` | body: { entity_id: <allowed entity> } |
+
+#### `scheduler`
+
+Status: **experimental** · version 1 · since SDK 0.1.2 / app 0.3
+
+Scheduler integration (nielsfaber/scheduler-component, v3). A card sees only schedules whose actions and conditions all target its own entities; it can edit those and turn them on or off (their `switch.schedule_*` entities become readable for the card, and `switch.turn_on`/`switch.turn_off` callable on them when the manifest lists those services). Creating and deleting schedules is not part of version 1.
+
+Consent text: “Read and edit schedules whose actions only target this card's entities, and turn them on or off. Schedules then run these actions later on their own.”
+
+| Kind | Allowed | Validation |
+| --- | --- | --- |
+| WS request | `scheduler` | fields: none |
+| WS request | `scheduler/item` | fields: { schedule_id: <visible schedule> } |
+| Event subscription | `scheduler_updated` | payload filtered to the card's entities |
+| REST | `POST /api/scheduler/edit` | body: { schedule_id: <visible schedule>, name?, weekdays?, timeslots?: [{ start, stop?, actions: [{ service: <same domain as entity>, entity_id: <allowed entity>, service_data?: <scalars> }], conditions?: [{ entity_id: <allowed entity>, attribute?, value, match_type }], condition_type?, track_conditions? }] (≤ 24), repeat_type?, start_date?, end_date?, tags? } |
 
 <!-- /generated -->
 

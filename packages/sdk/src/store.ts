@@ -13,12 +13,21 @@ export interface Theme {
   colorScheme: "light" | "dark";
 }
 
+/** The user's language and clock format in the app. */
+export interface Locale {
+  /** BCP 47 language code, e.g. `"en"`, `"hu"`. */
+  language: string;
+  /** Whether times are shown as 13:00 (true) or 1:00 PM (false). */
+  uses24h: boolean;
+}
+
 /** What the host pushes into a root: a full snapshot on mount, then patches. */
 export interface StatePatch {
   config?: Record<string, JSONValue>;
   /** entity_id → new state, or `null` when the entity is gone or no longer allowed. */
   entities?: Record<string, HassEntity | null>;
   theme?: Theme;
+  locale?: Locale;
   /** Bumped by the host on every reconnect; `useRequest` refetches. */
   epoch?: number;
 }
@@ -44,6 +53,7 @@ export class RootStore {
   config: Record<string, JSONValue> = {};
   entities: Record<string, HassEntity> = {};
   theme: Theme = { colorScheme: "light" };
+  locale: Locale = { language: "en", uses24h: true };
   epoch = 0;
   private listeners = new Set<Listener>();
   private events = new Map<number, (data: JSONValue) => void>();
@@ -53,6 +63,7 @@ export class RootStore {
   apply(p: StatePatch) {
     if (p.config) this.config = p.config;
     if (p.theme) this.theme = p.theme;
+    if (p.locale) this.locale = p.locale;
     if (p.epoch !== undefined) this.epoch = p.epoch;
     if (p.entities) {
       const next = { ...this.entities };

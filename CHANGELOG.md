@@ -4,6 +4,17 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.1.2
+
+Protocol 1.
+
+**Added**
+- Integration profile `scheduler` (version 1): list and read schedules of the Scheduler integration, edit the ones
+  that only target the card's entities, turn them on or off. Needs an app with this profile; older apps show such
+  plugins as incompatible because of the `sdk` range.
+- `useLocale()`: the app's language and 12/24-hour clock. The host pushes `locale` with the init state.
+- `@homatic/testing`: `render(..., { locale })`.
+
 ## 0.1.1
 
 Protocol 1.

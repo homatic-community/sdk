@@ -1,6 +1,6 @@
 {
   "name": "@homatic/sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Primitives and hooks for Homatic plugins.",
   "license": "MIT",
   "type": "module",
@@ -20,7 +20,7 @@
     "directory": "packages/sdk"
   },
   "dependencies": {
-    "@homatic/renderer": "0.1.1"
+    "@homatic/renderer": "0.1.2"
   },
   "peerDependencies": {
     "react": "19.3.1"

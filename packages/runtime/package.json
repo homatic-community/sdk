@@ -1,6 +1,6 @@
 {
   "name": "@homatic/runtime",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The JavaScriptCore prelude the Homatic app loads before a plugin.",
   "license": "MIT",
   "type": "module",
@@ -9,5 +9,5 @@
   "exports": { ".": "./src/index.ts", "./dist/homatic-runtime.js": "./dist/homatic-runtime.js", "./dist/runtime.manifest.json": "./dist/runtime.manifest.json" },
   "files": ["src", "README.md", "dist", "build.mjs"],
   "repository": { "type": "git", "url": "https://github.com/homatic-community/sdk.git", "directory": "packages/runtime" },
-  "dependencies": { "@homatic/renderer": "0.1.1", "@homatic/sdk": "0.1.1" }
+  "dependencies": { "@homatic/renderer": "0.1.2", "@homatic/sdk": "0.1.2" }
 }

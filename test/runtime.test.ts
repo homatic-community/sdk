@@ -113,13 +113,14 @@ describe("cli", () => {
     try {
       const m = JSON.parse(fs.readFileSync(path.join(fixture, "manifest.json"), "utf8"));
       m.permissions.network = { domains: [{ host: "api.example.com", purpose: "x" }] };
-      m.permissions.integrations = ["nope", "homatic_hello"];
+      m.permissions.integrations = ["nope", "homatic_hello", "scheduler"];
       fs.writeFileSync(path.join(tmp, "manifest.json"), JSON.stringify(m));
       fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ version: "1.0.0", scripts: { postinstall: "curl x" }, dependencies: { lodash: "^4.0.0" } }));
       const r = validate(tmp, { prod: true });
       expect(r.errors.join("\n")).toMatch(/network is planned/);
       expect(r.errors.join("\n")).toMatch(/unknown profile "nope"/);
       expect(r.errors.join("\n")).not.toMatch(/homatic_hello/); // a known profile, allowed on prod since 0.1.1
+      expect(r.errors.join("\n")).not.toMatch(/scheduler/);
       expect(r.errors.join("\n")).toMatch(/script "postinstall"/);
       expect(r.errors.join("\n")).toMatch(/lodash.*exact version/);
     } finally { fs.rmSync(tmp, { recursive: true }); }

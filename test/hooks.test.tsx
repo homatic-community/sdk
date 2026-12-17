@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { useState } from "react";
-import { Button, Text, Toggle, VStack, useConfig, useEntity, useService, useStorage, useRequest, useSubscription, useApi, HomaticError } from "@homatic/sdk";
+import { Button, Text, Toggle, VStack, useConfig, useEntity, useService, useStorage, useRequest, useSubscription, useApi, useLocale, HomaticError } from "@homatic/sdk";
 import { render } from "@homatic/testing";
 
 describe("hooks", () => {
@@ -14,6 +14,12 @@ describe("hooks", () => {
     expect(r.text()).toBe("T: 21");
     await r.setEntity("sensor.t", { state: "22", attributes: { friendly_name: "T" } });
     expect(r.text()).toBe("T: 22");
+  });
+
+  it("useLocale defaults to English 24h and follows the host", async () => {
+    function C() { const l = useLocale(); return <Text>{`${l.language} ${l.uses24h}`}</Text>; }
+    expect((await render(C)).text()).toBe("en true");
+    expect((await render(C, { locale: { language: "hu", uses24h: false } })).text()).toBe("hu false");
   });
 
   it("unknown entities read as unavailable", async () => {

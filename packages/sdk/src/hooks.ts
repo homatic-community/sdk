@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toHomaticError, type HomaticError, type JSONValue } from "./bridge.ts";
 import { useRoot } from "./context.ts";
-import type { HassEntity, Theme } from "./store.ts";
+import type { HassEntity, Locale, Theme } from "./store.ts";
 
 /** The card's Lovelace config, as written in the dashboard YAML. */
 export function useConfig<T extends Record<string, JSONValue> = Record<string, JSONValue>>(): T {
@@ -75,6 +75,12 @@ export function useStorage<T extends JSONValue>(key: string, initial: T): [T, (v
 export function useTheme(): Theme {
   const { store } = useRoot();
   return useSyncExternalStore(store.subscribe, () => store.theme);
+}
+
+/** The app's language and clock format. Apps older than SDK 0.2 report `{ language: "en", uses24h: true }`. */
+export function useLocale(): Locale {
+  const { store } = useRoot();
+  return useSyncExternalStore(store.subscribe, () => store.locale);
 }
 
 export interface RequestState<T> {
