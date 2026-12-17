@@ -42,6 +42,12 @@ npx vitest run plugins/my-card
 
 See [testing.md](testing.md). Cover every config option in your README with a test.
 
+To see the card, add a `stories.tsx` and open the storybook ([storybook.md](storybook.md)):
+
+```sh
+npm run storybook   # http://localhost:6006
+```
+
 ## 4. Build and validate
 
 ```sh

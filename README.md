@@ -68,6 +68,7 @@ Then open a pull request. See [Publishing](docs/publishing.md).
 | [Styling and theme](docs/styling-and-theme.md) | Spacing, colour tokens, light/dark |
 | [Limits](docs/limits.md) | Sizes, rates, the watchdog |
 | [Testing](docs/testing.md) | `@homatic/testing` and mock Home Assistant |
+| [Storybook](docs/storybook.md) | Your card's scenarios in a browser, light/dark, English/Hungarian |
 | [Publishing](docs/publishing.md) | PR, review, CI, signing, staging → prod, updates, revocation |
 | [Security model](docs/security-model.md) | Threat model, signing format, what the app enforces |
 | [Versioning](docs/versioning.md) | Protocol and SDK versions, compatibility, deprecations |
@@ -80,7 +81,8 @@ Then open a pull request. See [Publishing](docs/publishing.md).
 | `@homatic/renderer` | React reconciler that turns a component tree into protocol ops |
 | `@homatic/runtime` | The prelude the app embeds (`homatic-runtime.js`): React, renderer, SDK, polyfills |
 | `@homatic/testing` | Render a card against a mock Home Assistant in tests |
-| `@homatic/cli` | `homatic build`, `validate`, `pack` |
+| `@homatic/storybook` | A web page with every plugin's cards in named scenarios (`homatic storybook`) |
+| `@homatic/cli` | `homatic build`, `validate`, `pack`, `storybook` |
 
 ```sh
 npm ci

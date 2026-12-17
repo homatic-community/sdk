@@ -9,7 +9,7 @@ import { createRenderer, PROTOCOL_VERSION } from "@homatic/renderer";
 import { RootContext, RootStore, SharedStorage, HomaticError, type HomaticRoot, type StatePatch } from "@homatic/sdk/internal";
 import type { HostBridge, JSONValue, RequestKind } from "@homatic/sdk";
 
-export const RUNTIME_VERSION = "0.1.2";
+export const RUNTIME_VERSION = "0.1.3";
 
 let component: React.ComponentType | null = null;
 const roots = new Map<number, HomaticRoot>();

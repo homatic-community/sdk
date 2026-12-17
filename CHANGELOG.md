@@ -4,6 +4,21 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.1.3
+
+Protocol 1.
+
+**Added**
+- `@homatic/storybook` and `homatic storybook [--plugins <dir>] [--port 6006] [--out <dir>] [--only <ids>]`: a web
+  page with each plugin's cards in the scenarios of its `stories.tsx`, drawn like the app (light/dark, en/hu,
+  390/600 pt), with the service calls and bridge requests the card makes. Serves with rebuild-on-change or writes a
+  static site that runs under a strict CSP with Trusted Types. See [docs/storybook.md](docs/storybook.md).
+- `@homatic/testing`: `Story`, `defineStories`, `renderStory`, the `onCommit` render option, `SchemaError`.
+
+**Fixed**
+- `@homatic/testing` now checks every op against the primitive schema, as the docs promised: unknown primitives or
+  props, values out of range, text outside `Text`/`Button` and children of leaf primitives fail the render.
+
 ## 0.1.2
 
 Protocol 1.

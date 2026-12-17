@@ -38,6 +38,8 @@ describe("my card", () => {
 | `theme` | `{ colorScheme: "light" \| "dark" }` |
 | `integrations` | `profile → { ws?(message), rest?(method, path, body) }` fake integrations |
 | `serviceError` | Make every service call fail with `EFAILED` or `EDENIED` |
+| `locale` | `{ language, uses24h }` for `useLocale` |
+| `onCommit` | Called after every accepted commit, and with the error when one is rejected |
 
 ## Result
 
@@ -52,8 +54,15 @@ describe("my card", () => {
 | `calls`, `requests` | Service calls and all bridge requests made |
 | `storage`, `subscriptions()`, `callbackCount()`, `unmount()` | Inspect lifecycle and leaks |
 
-Every rendered prop is checked against the primitive schema, so a test fails where the app would show the
-error state.
+Every op is checked against the primitive schema (unknown primitives and props, values out of range, text
+outside `Text`/`Button`, too many nodes), so a test fails with a `SchemaError` where the app would show the error
+state.
+
+## Stories
+
+`stories.tsx` holds named scenarios of your card: render options plus an optional `play` that interacts to reach a
+state. The [storybook](storybook.md) shows them; `renderStory(Card, story, { manifest })` renders one in a test, so
+CI can check that every story still renders.
 
 ## What the mock doesn't check
 

@@ -1,0 +1,108 @@
+/* Homatic storybook. Card colours and type follow the app (Theme, .card(), PluginNodeView) in light and dark. */
+:root {
+  --page: #f2f2f7; --card: #ffffff; --card-edge: rgba(0, 0, 0, 0.06); --chrome: #ffffff; --line: rgba(60, 60, 67, 0.18);
+  --primary: #000000; --secondary: rgba(60, 60, 67, 0.6); --accent: rgb(115, 158, 255);
+  --on: #ffcc00; --success: #34c759; --warning: #ff9500; --error: #ff3b30; --off: var(--secondary);
+  --toggle-off: rgba(120, 120, 128, 0.16);
+  color-scheme: light;
+}
+:root[data-scheme="dark"] {
+  --page: #000000; --card: #1c1c1e; --card-edge: rgba(255, 255, 255, 0.08); --chrome: #111113; --line: rgba(84, 84, 88, 0.6);
+  --primary: #ffffff; --secondary: rgba(235, 235, 245, 0.6);
+  --on: #ffd60a; --success: #30d158; --warning: #ff9f0a; --error: #ff453a;
+  --toggle-off: rgba(120, 120, 128, 0.36);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 15px/1.35 ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background: var(--page); color: var(--primary);
+}
+
+/* Shell */
+.sb-app { display: grid; grid-template-columns: 240px 1fr; min-height: 100%; }
+.sb-side { background: var(--chrome); border-right: 1px solid var(--line); padding: 16px 12px; overflow-y: auto; }
+.sb-brand { font-weight: 700; font-size: 17px; margin: 0 4px 16px; }
+.sb-plugin h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary); margin: 16px 4px 6px; }
+.sb-plugin ul { list-style: none; margin: 0; padding: 0; }
+.sb-plugin a { display: block; padding: 6px 8px; border-radius: 8px; color: var(--primary); text-decoration: none; }
+.sb-plugin a:hover { background: var(--toggle-off); }
+.sb-plugin a[aria-current="page"] { background: var(--accent); color: #fff; }
+.sb-empty { color: var(--secondary); font-size: 13px; padding: 4px 8px; }
+.sb-main { padding: 16px 24px 48px; min-width: 0; }
+.sb-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.sb-seg { display: inline-flex; background: var(--toggle-off); border-radius: 9px; padding: 2px; }
+.sb-seg-btn, .sb-replay {
+  font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--primary); padding: 4px 12px; border-radius: 7px; cursor: pointer;
+}
+.sb-seg-btn[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.sb-replay { background: var(--toggle-off); border-radius: 9px; padding: 6px 12px; }
+.sb-title { font-size: 20px; margin: 0 0 4px; }
+.sb-meta { color: var(--secondary); margin: 0 0 16px; }
+.sb-stage { position: relative; padding: 12px; background: var(--page); border: 1px dashed var(--line); border-radius: 12px; max-width: 100%; }
+.sb-toast {
+  position: absolute; left: 12px; right: 12px; bottom: -44px; padding: 8px 12px; border-radius: 12px; background: var(--error); color: #fff;
+  font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+.sb-toast-on { opacity: 1; }
+.sb-log { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 56px; max-width: 900px; }
+.sb-log h3 { font-size: 13px; color: var(--secondary); margin: 0 0 6px; }
+.sb-log ol { margin: 0; padding-left: 20px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.sb-log .sb-empty { list-style: none; margin-left: -20px; font-family: inherit; }
+.sb-config { margin-top: 16px; max-width: 900px; color: var(--secondary); }
+.sb-config pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); padding: 12px; border-radius: 8px; overflow: auto; color: var(--primary); }
+@media (max-width: 720px) { .sb-app { grid-template-columns: 1fr; } .sb-side { border-right: 0; border-bottom: 1px solid var(--line); } .sb-log { grid-template-columns: 1fr; } }
+
+/* The app's card: .card() = 12 pt padding, 20 pt continuous corners, glass/material */
+.hm-card {
+  background: var(--card); border-radius: 20px; padding: 12px; box-shadow: 0 0 0 0.5px var(--card-edge), 0 1px 2px rgba(0, 0, 0, 0.06);
+  color: var(--primary); overflow: hidden;
+}
+.hm-root, .hm-vstack { display: flex; flex-direction: column; align-items: flex-start; }
+.hm-root { gap: 0; }
+.hm-hstack { display: flex; flex-direction: row; }
+.hm-spacer { flex: 1 1 0; }
+.hm-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hm-text-title { font-size: 20px; font-weight: 600; }
+.hm-text-headline { font-size: 16px; font-weight: 600; }
+.hm-text-body { font-size: 17px; }
+.hm-text-subheadline { font-size: 15px; }
+.hm-text-caption { font-size: 12px; font-weight: 500; }
+.hm-weight-regular { font-weight: 400; } .hm-weight-medium { font-weight: 500; } .hm-weight-semibold { font-weight: 600; } .hm-weight-bold { font-weight: 700; }
+.hm-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.hm-fg-primary { color: var(--primary); } .hm-fg-secondary { color: var(--secondary); } .hm-fg-accent { color: var(--accent); }
+.hm-fg-on { color: var(--on); } .hm-fg-off { color: var(--off); } .hm-fg-success { color: var(--success); }
+.hm-fg-warning { color: var(--warning); } .hm-fg-error { color: var(--error); }
+/* background tokens at 15 % like the app */
+.hm-bg { position: relative; isolation: isolate; }
+.hm-bg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0.15; z-index: -1; background: var(--bg); }
+.hm-bg-primary { --bg: var(--primary); } .hm-bg-secondary { --bg: var(--secondary); } .hm-bg-accent { --bg: var(--accent); }
+.hm-bg-on { --bg: var(--on); } .hm-bg-off { --bg: var(--off); } .hm-bg-success { --bg: var(--success); }
+.hm-bg-warning { --bg: var(--warning); } .hm-bg-error { --bg: var(--error); }
+.hm-icon { display: inline-flex; flex: none; }
+.hm-icon svg { width: 100%; height: 100%; fill: currentColor; }
+.hm-icon-unknown { opacity: 0.5; }
+.hm-button { font: inherit; font-size: 15px; font-weight: 500; border: 0; cursor: pointer; color: var(--accent); background: transparent; padding: 0; }
+.hm-button-bordered, .hm-button-prominent { padding: 5px 12px; border-radius: 999px; }
+.hm-button-bordered { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.hm-button-prominent { background: var(--accent); color: #fff; }
+.hm-button:disabled { opacity: 0.4; cursor: default; }
+.hm-toggle {
+  appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 999px; background: var(--toggle-off); position: relative; cursor: pointer;
+  transition: background 0.15s;
+}
+.hm-toggle::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); transition: transform 0.15s;
+}
+.hm-toggle:checked { background: var(--accent); }
+.hm-toggle:checked::after { transform: translateX(20px); }
+.hm-toggle:disabled { opacity: 0.5; cursor: default; }
+.hm-unknown { color: var(--error); font-family: ui-monospace, monospace; }
+/* PluginErrorCard */
+.hm-error { display: flex; gap: 10px; align-items: center; }
+.hm-error-icon { color: var(--warning); font-size: 18px; }
+.hm-error-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hm-error-text strong { font-size: 15px; font-weight: 500; }
+.hm-error-text span { font-size: 12px; color: var(--secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

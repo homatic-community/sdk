@@ -2,9 +2,9 @@ import { createElement, type ComponentType } from "react";
 import { createRenderer, isCallbackRef } from "@homatic/renderer";
 import type { HassEntity, HostBridge, JSONValue, RequestKind } from "@homatic/sdk";
 import { HomaticError, RootContext, RootStore, SharedStorage } from "@homatic/sdk/internal";
-import { OpTree, serialize, textOf, type TreeNode } from "./tree.ts";
+import { OpTree, SchemaError, checkProps, serialize, textOf, type TreeNode } from "./tree.ts";
 
-export { OpTree, serialize, textOf, type TreeNode };
+export { OpTree, SchemaError, checkProps, serialize, textOf, type TreeNode };
 
 /** A fake integration behind a profile name (what the app's integration profiles reach in Home Assistant). */
 export interface MockIntegration {
@@ -24,6 +24,8 @@ export interface RenderOptions {
   integrations?: Record<string, MockIntegration>;
   /** Make every service call fail with this code. */
   serviceError?: "EFAILED" | "EDENIED";
+  /** Called after every commit the tree accepted, and once with the error when one is rejected (storybook). */
+  onCommit?(tree: OpTree, error?: unknown): void;
 }
 
 export interface ServiceCall { domain: string; service: string; data: Record<string, JSONValue>; target?: JSONValue }
@@ -65,7 +67,14 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 export async function render(Component: ComponentType, opts: RenderOptions = {}): Promise<Rendered> {
   const tree = new OpTree();
   const errors: unknown[] = [];
-  const renderer = createRenderer({ commit: (_r, ops) => tree.apply(ops), onError: (_r, e) => errors.push(e) });
+  const renderer = createRenderer({
+    commit(_r, ops) {
+      // A rejected batch is the app's error state: the card stays broken, like there.
+      if (errors.length) return;
+      try { tree.apply(ops); opts.onCommit?.(tree); } catch (e) { errors.push(e); opts.onCommit?.(tree, e); }
+    },
+    onError(_r, e) { errors.push(e); opts.onCommit?.(tree, e); },
+  });
   const storage = new SharedStorage({ ...(opts.storage ?? {}) });
   const store = new RootStore(storage);
   const calls: ServiceCall[] = [];
@@ -169,5 +178,23 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     subscriptions: () => subs.size,
     callbackCount: () => renderer.callbackCount(1),
   };
+  return r;
+}
+
+/** One named scenario of a card: render options plus an optional `play` that interacts to reach a state. */
+export interface Story extends RenderOptions {
+  name: string;
+  play?(r: Rendered): Promise<void> | void;
+}
+
+/** A plugin's `stories.tsx` default export (typing only). */
+export function defineStories(stories: Story[]): Story[] { return stories; }
+
+/** Renders a story (with the plugin's manifest unless the story has its own) and runs its `play`. */
+export async function renderStory(Component: ComponentType, story: Story, base: RenderOptions = {}): Promise<Rendered> {
+  const { name: _name, play, ...opts } = story;
+  const r = await render(Component, { ...base, ...opts });
+  await play?.(r);
+  await r.settle();
   return r;
 }

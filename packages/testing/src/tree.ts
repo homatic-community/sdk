@@ -1,4 +1,6 @@
-import { ROOT_ID, TEXT_TYPE, type Op, type Props } from "@homatic/renderer";
+import { ROOT_ID, TEXT_TYPE, isCallbackRef, type Op, type Props, type PropValue } from "@homatic/renderer";
+import { PRIMITIVES, type PrimitiveSpec } from "@homatic/sdk/internal";
+import { LIMITS } from "@homatic/sdk";
 
 export interface TreeNode {
   id: number;
@@ -7,7 +9,48 @@ export interface TreeNode {
   children: TreeNode[];
 }
 
-/** Applies op batches like the app does (and throws where the app would reject the batch). */
+/** A batch the app would reject: the card shows its error state instead. */
+export class SchemaError extends Error {
+  constructor(reason: string) {
+    super(`schema: ${reason}`);
+    this.name = "SchemaError";
+  }
+}
+
+const specs = PRIMITIVES as Record<string, PrimitiveSpec>;
+
+/** Why `props` don't fit primitive `type` (as the app's PrimitiveSchema.check), or undefined. */
+export function checkProps(type: string, props: Props): string | undefined {
+  const spec = specs[type];
+  if (!spec) return `unknown primitive ${type}`;
+  for (const [k, v] of Object.entries(props)) {
+    const p = spec.props[k];
+    if (!p) return `${type}: unknown prop ${k}`;
+    const bad = checkValue(p, v);
+    if (bad) return `${type}.${k}: ${bad}`;
+  }
+  return undefined;
+}
+
+function checkValue(p: PrimitiveSpec["props"][string], v: PropValue): string | undefined {
+  switch (p.kind) {
+    case "number":
+      if (typeof v !== "number") return "wrong type";
+      return Number.isFinite(v) && v >= p.min && v <= p.max ? undefined : `${v} out of range`;
+    case "string":
+      if (typeof v !== "string") return "wrong type";
+      return v.length > p.maxLength ? `longer than ${p.maxLength}` : undefined;
+    case "enum":
+      if (typeof v !== "string") return "wrong type";
+      return p.values.includes(v) ? undefined : `${v} not allowed`;
+    case "boolean":
+      return typeof v === "boolean" ? undefined : "wrong type";
+    case "callback":
+      return isCallbackRef(v) ? undefined : "bad callback";
+  }
+}
+
+/** Applies op batches like the app does (and throws a `SchemaError` where the app would reject the batch). */
 export class OpTree {
   nodes = new Map<number, TreeNode>();
   root: TreeNode = { id: ROOT_ID, type: "#root", props: {}, children: [] };
@@ -21,18 +64,28 @@ export class OpTree {
           this.nodes.clear();
           this.root.children = [];
           break;
-        case "create":
+        case "create": {
           if (this.nodes.has(o.id) || o.id === ROOT_ID) throw new Error(`duplicate node ${o.id}`);
+          if (o.type === TEXT_TYPE) {
+            if (Object.keys(o.props).length !== 1 || typeof o.props.value !== "string") throw new SchemaError("bad text node");
+          } else {
+            const bad = checkProps(o.type, o.props);
+            if (bad) throw new SchemaError(bad);
+          }
+          if (this.nodes.size >= LIMITS.maxNodes) throw new SchemaError(`more than ${LIMITS.maxNodes} nodes`);
           this.nodes.set(o.id, { id: o.id, type: o.type, props: { ...o.props }, children: [] });
           break;
+        }
         case "append": {
           const p = this.get(o.parent), c = this.get(o.child);
+          this.checkChild(p, c);
           p.children = p.children.filter((x) => x !== c);
           p.children.push(c);
           break;
         }
         case "insert": {
           const p = this.get(o.parent), c = this.get(o.child), b = this.get(o.before);
+          this.checkChild(p, c);
           p.children = p.children.filter((x) => x !== c);
           const i = p.children.indexOf(b);
           if (i < 0) throw new Error(`insert before non-child ${o.before}`);
@@ -47,8 +100,12 @@ export class OpTree {
         }
         case "update": {
           const n = this.get(o.id);
-          n.props = { ...n.props, ...o.props };
-          for (const k of o.unset ?? []) delete n.props[k];
+          if (n.type === TEXT_TYPE) throw new SchemaError(`update of text node ${o.id}`);
+          const props = { ...n.props, ...o.props };
+          for (const k of o.unset ?? []) delete props[k];
+          const bad = checkProps(n.type, props);
+          if (bad) throw new SchemaError(bad);
+          n.props = props;
           break;
         }
         case "text":
@@ -56,6 +113,16 @@ export class OpTree {
           break;
       }
     }
+  }
+
+  /** Text only inside `Text`/`Button`, nodes only inside stacks and the root, nothing in leaf primitives. */
+  private checkChild(p: TreeNode, c: TreeNode) {
+    const isText = c.type === TEXT_TYPE;
+    if (p.id === ROOT_ID) { if (isText) throw new SchemaError("text at the root"); return; }
+    const kind = specs[p.type]?.children ?? "none";
+    if (kind === "none") throw new SchemaError(`${p.type} takes no children`);
+    if (kind === "text" && !isText) throw new SchemaError(`${p.type} takes only text`);
+    if (kind === "nodes" && isText) throw new SchemaError("text outside Text/Button");
   }
 
   private get(id: number): TreeNode {
