@@ -141,7 +141,7 @@ Consent text: “Read a greeting from the Homatic Hello test integration and sen
 
 #### `scheduler`
 
-Status: **experimental** · version 1 · since SDK 0.1.2 / app 0.3
+Status: **experimental** · version 1 · since SDK 0.1.2 / app 0.2.0 (20)
 
 Scheduler integration (nielsfaber/scheduler-component, v3). A card sees only schedules whose actions and conditions all target its own entities; it can edit those and turn them on or off (their `switch.schedule_*` entities become readable for the card, and `switch.turn_on`/`switch.turn_off` callable on them when the manifest lists those services). Creating and deleting schedules is not part of version 1.
 
