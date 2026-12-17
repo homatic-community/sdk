@@ -33,9 +33,13 @@ const num = (n: TreeNode, k: string) => (typeof n.props[k] === "number" ? (n.pro
 const str = (n: TreeNode, k: string) => (typeof n.props[k] === "string" ? (n.props[k] as string) : undefined);
 const label = (n: TreeNode) => n.children.map((c) => String(c.props.value ?? "")).join("");
 
-/** A stack with a Spacer (directly or in a nested stack of the same axis) takes the whole length, like SwiftUI. */
+/**
+ * Whether a node takes all the space offered along an axis, like SwiftUI: a stack with a Spacer along its own axis
+ * does, and so does any stack holding such a child (an HStack with a Spacer widens every VStack around it).
+ */
 function greedy(n: TreeNode, axis: "HStack" | "VStack"): boolean {
-  return n.type === axis && n.children.some((c) => c.type === "Spacer" || greedy(c, axis));
+  if (n.type !== "HStack" && n.type !== "VStack") return false;
+  return n.children.some((c) => (c.type === "Spacer" && n.type === axis) || greedy(c, axis));
 }
 
 function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact | undefined): HTMLElement {
@@ -52,7 +56,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       for (const c of n.children) e.append(node(c, n.type, icons, interact));
       const along = parent === "HStack" ? "HStack" : "VStack";
       const across = along === "HStack" ? "VStack" : "HStack";
-      if (greedy(n, along)) e.style.flex = "1 1 auto";
+      if (greedy(n, along)) { e.style.flex = "1 1 auto"; e.style.minWidth = "0"; }
       if (greedy(n, across)) e.style.alignSelf = "stretch";
       break;
     }

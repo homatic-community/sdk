@@ -3,5 +3,5 @@ export * from "./hooks.ts";
 export { HomaticError, type ErrorCode, type HostBridge, type JSONValue, type RequestKind } from "./bridge.ts";
 export type { HassEntity, Locale, Theme } from "./store.ts";
 /** SDK version; a plugin's manifest `sdk` range is checked against the app's runtime. */
-export const SDK_VERSION = "0.1.3";
+export const SDK_VERSION = "0.1.4";
 export { LIMITS } from "./limits.ts";

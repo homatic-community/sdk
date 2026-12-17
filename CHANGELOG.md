@@ -4,6 +4,14 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.1.4
+
+Protocol 1.
+
+**Fixed**
+- Storybook layout: a stack holding a full-width row (an `HStack` with a `Spacer`) now takes the full width too,
+  as in the app, instead of shrinking to its content.
+
 ## 0.1.3
 
 Protocol 1.
