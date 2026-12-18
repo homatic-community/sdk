@@ -39,8 +39,13 @@ export function iconPaths(plugins) {
     }
   };
   plugins.forEach((p) => walk(p.root));
+  // The SDK's own helpers (`entityIcon`) name icons too, battery levels in 10 % steps.
+  try { walk(path.dirname(require.resolve("@homatic/sdk"))); } catch { /* not resolvable from here */ }
+  for (let i = 10; i <= 90; i += 10) names.add(`mdi:battery-${i}`).add(`mdi:battery-charging-${i}`);
+  names.add("mdi:battery-charging-100");
   const out = {};
   for (const n of [...names].sort()) {
+    if (!/^mdi:[a-z0-9]+(-[a-z0-9]+)*$/.test(n)) continue; // a prefix like `mdi:battery-${level}`
     const key = "mdi" + n.slice(4).split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("");
     if (mdi[key]) out[n] = mdi[key];
   }
