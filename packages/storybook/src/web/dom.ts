@@ -92,6 +92,8 @@ function fill(e: HTMLElement, n: TreeNode, parent: string) {
 
 function greedy(n: TreeNode, axis: "HStack" | "VStack"): boolean {
   if (axis === "HStack" ? n.props.fillWidth === true : n.props.fillHeight === true) return true;
+  // A card from the config is as wide as offered, like a card in the app's dashboard column.
+  if (n.type === "ChildCard") return axis === "HStack";
   // Wrappers (a Pressable around a row, a ZStack layer) take their content's size, greedy or not.
   if (WRAPPERS.includes(n.type)) return n.children.some((c) => greedy(c, axis));
   if (n.type !== "HStack" && n.type !== "VStack") return false;
@@ -419,6 +421,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
     }
     case "ChildCard": {
       e = el("div", "hm-childcard");
+      fill(e, n, parent);
       e.textContent = `${str(n, "as") === "row" ? "Row" : "Card"} from config: ${str(n, "configPath") ?? "?"}`;
       break;
     }
