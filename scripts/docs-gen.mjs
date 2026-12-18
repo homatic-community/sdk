@@ -54,12 +54,26 @@ function manifestSection() {
 function propType(p) {
   switch (p.kind) {
     case "number": return `number (${p.min}–${p.max})`;
-    case "string": return `string (≤ ${p.maxLength})`;
+    case "string": return `string (≤ ${p.maxLength}${p.pattern ? `, ${code(p.pattern)}` : ""})`;
     case "enum": return p.values.map((v) => code(JSON.stringify(v))).join(" \\| ");
     case "boolean": return "boolean";
     case "callback": return `callback → ${code(p.payload)}`;
+    case "color": return `colour${p.extra?.length ? ` or ${p.extra.map((v) => code(JSON.stringify(v))).join(" \\| ")}` : ""}`;
+    case "data": return `data ${code(shapeType(p.shape)).replaceAll("|", "\\|")} (≤ ${p.maxBytes} B${p.total ? `, ≤ ${p.total.max} ${code(p.total.key)} values in total` : ""})`;
   }
   return p.kind;
+}
+function shapeType(s) {
+  switch (s.type) {
+    case "number": return s.nullable ? "number | null" : "number";
+    case "string": return "string";
+    case "boolean": return "boolean";
+    case "color": return "colour";
+    case "enum": return s.values.map((v) => JSON.stringify(v)).join(" | ");
+    case "array": return `${s.items.type === "object" || s.items.type === "enum" || s.items.nullable ? `(${shapeType(s.items)})` : shapeType(s.items)}[≤${s.maxItems}]`;
+    case "object": return `{ ${Object.entries(s.properties).map(([k, v]) => `${k}${s.required?.includes(k) ? "" : "?"}: ${shapeType(v)}`).join("; ")} }`;
+  }
+  return s.type;
 }
 function primitivesSection() {
   const out = [];
@@ -72,10 +86,13 @@ function primitivesSection() {
       out.push("");
     }
   }
-  out.push("### Planned primitives", "", "Not available yet. Rendering one fails the card with `EINVALID`.", "");
-  out.push("| Primitive | Purpose |", "| --- | --- |");
-  for (const [name, doc] of Object.entries(PLANNED_PRIMITIVES)) out.push(`| ${code(name)} | ${cell(doc)} |`);
-  out.push("", `Colour tokens: ${COLOR_TOKENS.map(code).join(", ")}.`);
+  if (Object.keys(PLANNED_PRIMITIVES).length) {
+    out.push("### Planned primitives", "", "Not available yet. Rendering one fails the card with `EINVALID`.", "");
+    out.push("| Primitive | Purpose |", "| --- | --- |");
+    for (const [name, doc] of Object.entries(PLANNED_PRIMITIVES)) out.push(`| ${code(name)} | ${cell(doc)} |`);
+    out.push("");
+  }
+  out.push(`Colour tokens: ${COLOR_TOKENS.map(code).join(", ")}. A colour prop also takes \`#rrggbb\` or \`#rrggbbaa\`.`);
   return out.join("\n");
 }
 
@@ -103,6 +120,7 @@ function profilesSection() {
     for (const w of p.ws ?? []) out.push(`| WS request | ${code(w.type)} | fields: ${cell(w.fields)} |`);
     for (const e of p.events ?? []) out.push(`| Event subscription | ${code(e)} | payload filtered to the card's entities |`);
     for (const r of p.rest ?? []) out.push(`| REST | ${code(`${r.method} /api/${r.path}`)} | body: ${cell(r.body)} |`);
+    for (const sv of p.services ?? []) out.push(`| Service call | ${code(sv.service)} | data: ${cell(sv.data)} (must also be in \`permissions.services\`) |`);
     out.push("");
   }
   return out.join("\n").trimEnd();

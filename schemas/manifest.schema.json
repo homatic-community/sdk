@@ -79,11 +79,33 @@
       },
       "description": "Lovelace card types this plugin renders, e.g. custom:homatic-hello-card."
     },
+    "rowTypes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^custom:[a-z0-9][a-z0-9-]{1,60}$"
+      },
+      "description": "Entity-row types (an `entities` card row with `type: custom:…`) this plugin renders. The row gets the same root as a card; its config is the row config."
+    },
+    "featureTypes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^custom:[a-z0-9][a-z0-9-]{1,60}$"
+      },
+      "description": "Tile-card feature types (`features: [{ type: custom:… }]`) this plugin renders, below the tile with the tile's entity."
+    },
     "sdk": {
       "type": "string",
       "maxLength": 40,
       "pattern": "^[0-9.^~<>= ]+$",
-      "description": "SDK/runtime range the plugin was built for, e.g. ^0.1.0."
+      "description": "SDK/runtime range the plugin was built for, e.g. ^0.2.0."
     },
     "permissions": {
       "type": "object",
@@ -125,9 +147,32 @@
               },
               "description": "Fixed entities, always readable."
             },
+            "domains": {
+              "type": "array",
+              "maxItems": 8,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "domain"
+                ],
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "pattern": "^(?!(lock|alarm_control_panel|camera|person|device_tracker|cover|siren|calendar)$)[a-z_]{2,32}$"
+                  },
+                  "deviceClass": {
+                    "type": "string",
+                    "pattern": "^[a-z_]{2,40}$"
+                  }
+                }
+              },
+              "description": "Every entity of these domains (optionally only one device class) is readable, for whole-home cards like a battery list. Shown as its own consent line. Sensitive domains can't be granted this way."
+            },
             "sensitiveDomains": {
               "type": "array",
-              "maxItems": 7,
+              "maxItems": 8,
               "uniqueItems": true,
               "items": {
                 "enum": [
@@ -137,10 +182,11 @@
                   "person",
                   "device_tracker",
                   "cover",
-                  "siren"
+                  "siren",
+                  "calendar"
                 ]
               },
-              "description": "Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens). Shown separately in consent."
+              "description": "Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens, calendars). Shown separately in consent."
             }
           }
         },
@@ -177,6 +223,10 @@
           "minimum": 0,
           "maximum": 65536,
           "description": "Bytes of persistent key/value storage."
+        },
+        "history": {
+          "type": "boolean",
+          "description": "Recorded history, long-term statistics and the logbook of the readable entities (useHistory, useStatistics, useLogbook). Shown as its own consent line."
         },
         "integrations": {
           "type": "array",

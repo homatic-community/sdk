@@ -16,6 +16,8 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
 | [`services`](#services) | Call listed services on those entities | experimental |
 | [`servicesFromConfig`](#services-from-the-card-config) | Call services named in the card config | experimental |
 | [`storage`](#storage) | Small key/value data | experimental |
+| [`history`](#history) | History, statistics and logbook of readable entities | experimental (SDK 0.2) |
+| [`entities.domains`](#entities) | Every entity of a domain / device class | experimental (SDK 0.2) |
 | [`integrations`](#integrations) | WS requests, events and REST of a supported integration | experimental |
 | [`entities.related`](#related-entities-planned) | Entities of the same device | planned |
 | [`network`](#network-planned) | HTTPS to listed domains | planned |
@@ -33,9 +35,12 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
   Default when omitted: `entity`, `entities[]`, `entities[].entity`, `*.entity`.
 - `extra: ["sensor.sun_elevation"]` grants fixed entities regardless of config. Use it sparingly; it is shown
   separately in consent.
-- **Sensitive domains** (`lock`, `alarm_control_panel`, `camera`, `person`, `device_tracker`, `siren`, and
-  `cover` with device class garage/gate/door) are **dropped** from the config scan unless listed in
-  `sensitiveDomains`:
+- `domains: [{ "domain": "sensor", "deviceClass": "battery" }]` (SDK 0.2) makes **every** entity of the domain
+  (optionally of one device class) readable, for whole-home cards like a battery list or a status summary.
+  It is its own consent line ("all battery sensors"). Sensitive domains can't be granted this way.
+- **Sensitive domains** (`lock`, `alarm_control_panel`, `camera`, `person`, `device_tracker`, `siren`,
+  `calendar` (from SDK 0.2), and `cover` with device class garage/gate/door) are **dropped** from the config
+  scan unless listed in `sensitiveDomains`:
 
   ```json
   "entities": { "fromConfig": true, "configKeys": ["entity"], "sensitiveDomains": ["lock"] }
@@ -84,6 +89,25 @@ Never granted this way: everything in the list above, plus `notify.*`, `persiste
 Bytes of JSON for `useStorage`, shared by all cards of the plugin, kept **per Home Assistant server**,
 deleted when the plugin is removed. Writes over the cap reject with `ELIMIT`. Maximum 65536. Don't store
 secrets: it isn't encrypted beyond iOS data protection.
+
+## History
+
+```json
+"history": true
+```
+
+Lets the card read the recorded history, long-term statistics and logbook of the entities it can read
+([`useHistory`, `useStatistics`, `useLogbook`](hooks.md#data-hooks-sdk-02)). Without it those requests reject
+with `EDENIED`. Windows are capped at 31 days; the app downsamples and rate-limits. Shown as its own consent
+line ("past values of these entities"). Calendars need no flag but are a sensitive domain, forecasts need only
+a readable `weather` entity, and areas (`useAreas`) only reveal areas holding a readable entity.
+
+## Actions
+
+`useAction` runs Lovelace action configs (`tap_action`…) under the existing rules: `toggle` needs the entity's
+`<domain>.toggle` (or `homeassistant.toggle`) in `services`; `perform-action`/`call-service` the service, like
+`useService`; `more-info` and `toggle` a readable entity; `navigate` stays inside the app. `url` (opening a
+browser or app) is never allowed.
 
 ## Integrations
 
@@ -154,6 +178,66 @@ Consent text: “Read and edit schedules whose actions only target this card's e
 | Event subscription | `scheduler_updated` | payload filtered to the card's entities |
 | REST | `POST /api/scheduler/edit` | body: { schedule_id: <visible schedule>, name?, weekdays?, timeslots?: [{ start, stop?, actions: [{ service: <same domain as entity>, entity_id: <allowed entity>, service_data?: <scalars> }], conditions?: [{ entity_id: <allowed entity>, attribute?, value, match_type }], condition_type?, track_conditions? }] (≤ 24), repeat_type?, start_date?, end_date?, tags? } |
 
+#### `alarmo`
+
+Status: **experimental** · version 1 · since SDK 0.2.0 / app 0.2.0 (22)
+
+Alarmo (nielsfaber/alarmo). A card sees the code settings and arm modes of the areas whose alarm_control_panel entity it can read (the manifest needs `sensitiveDomains: ["alarm_control_panel"]`); users, codes, sensors and automations stay hidden. Arming and disarming go through `alarmo.arm`/`alarmo.disarm` (listed in permissions.services); the typed code is passed to HA once and never stored or logged by the app.
+
+Consent text: “Read the alarm's arm modes and code settings, and arm or disarm it with the code you type.”
+
+| Kind | Allowed | Validation |
+| --- | --- | --- |
+| WS request | `alarmo/config` | fields: none (result: { code_arm_required, code_disarm_required, code_mode_change_required, code_format } only) |
+| WS request | `alarmo/areas` | fields: none (result: areas of allowed entities: { area_id, name, entity_id, modes: { <mode>: { enabled, exit_time, entry_time } } }) |
+| WS request | `alarmo/countdown` | fields: { entity_id: <allowed entity> } |
+| WS request | `alarmo/ready_to_arm_modes` | fields: { entity_id: <allowed entity> } |
+| Service call | `alarmo.arm` | data: { entity_id: <allowed entity>, mode: away\|home\|night\|custom\|vacation, code?: string ≤ 32, skip_delay?: boolean, force?: boolean } (must also be in `permissions.services`) |
+| Service call | `alarmo.disarm` | data: { entity_id: <allowed entity>, code?: string ≤ 32 } (must also be in `permissions.services`) |
+
+#### `z2m_networkmap`
+
+Status: **experimental** · version 1 · since SDK 0.2.0 / app 0.2.0 (22), not yet tried on a live install
+
+Zigbee2MQTT network map. The app publishes the networkmap request on `<base>/bridge/request/networkmap` and returns the matching `<base>/bridge/response/networkmap` payload (timeout 60 s); no other MQTT topic can be published or read. `<base>` is the card config's `base_topic` (default `zigbee2mqtt`, letters/digits/_/- only).
+
+Consent text: “Ask Zigbee2MQTT for the Zigbee network map (devices, links and signal quality).”
+
+| Kind | Allowed | Validation |
+| --- | --- | --- |
+| WS request | `z2m_networkmap/get` | fields: { base_topic?: string, routes?: boolean } → { nodes, links } of the raw networkmap |
+
+#### `xiaomi_map`
+
+Status: **experimental** · version 1 · since SDK 0.2.0 / app 0.2.0 (22), not yet tried on a live install
+
+Vacuum maps of Xiaomi Cloud Map Extractor (camera) with xiaomi_miio / roborock vacuums. A card whose config names the map camera reads its calibration_points, rooms and the map size from the camera's attributes without being granted the camera itself (the map image is an `Image` of the camera, which needs `sensitiveDomains: ["camera"]`). Cleaning goes through the segment/zone/goto services listed below, on the card's readable vacuum, with numeric arguments only.
+
+Consent text: “Read the vacuum map's calibration and rooms, and start room, zone or spot cleaning.”
+
+| Kind | Allowed | Validation |
+| --- | --- | --- |
+| WS request | `xiaomi_map/calibration` | fields: { entity_id: <camera named in config> } → { calibration_points, rooms?, image: { width, height } } |
+| Service call | `xiaomi_miio.vacuum_clean_segment` | data: { entity_id: <allowed vacuum>, segments: int[] ≤ 32 } (must also be in `permissions.services`) |
+| Service call | `xiaomi_miio.vacuum_clean_zone` | data: { entity_id: <allowed vacuum>, zone: [x1, y1, x2, y2][] ≤ 5, repeats: 1–3 } (must also be in `permissions.services`) |
+| Service call | `xiaomi_miio.vacuum_goto` | data: { entity_id: <allowed vacuum>, x_coord: int, y_coord: int } (must also be in `permissions.services`) |
+| Service call | `roborock.vacuum_clean_segment` | data: { entity_id: <allowed vacuum>, segments: int[] ≤ 32, repeats?: 1–3 } (must also be in `permissions.services`) |
+
+#### `dreame_map`
+
+Status: **experimental** · version 1 · since SDK 0.2.0 / app 0.2.0 (22), not yet tried on a live install
+
+Vacuum maps of the Dreame integration (Tasshack/dreame-vacuum). A card reads the map camera's calibration_points and the vacuum's rooms (both attributes) as with xiaomi_map; cleaning goes through the segment/zone/goto services below on the card's readable vacuum, with numeric arguments only.
+
+Consent text: “Read the vacuum map's calibration and rooms, and start room, zone or spot cleaning.”
+
+| Kind | Allowed | Validation |
+| --- | --- | --- |
+| WS request | `dreame_map/calibration` | fields: { entity_id: <camera named in config> } → { calibration_points, rooms?, image: { width, height } } |
+| Service call | `dreame_vacuum.vacuum_clean_segment` | data: { entity_id: <allowed vacuum>, segments: int[] ≤ 32, repeats?: 1–3, suction_level?: 0–3, water_volume?: 1–3 } (must also be in `permissions.services`) |
+| Service call | `dreame_vacuum.vacuum_clean_zone` | data: { entity_id: <allowed vacuum>, zone: [x1, y1, x2, y2][] ≤ 5, repeats?: 1–3 } (must also be in `permissions.services`) |
+| Service call | `dreame_vacuum.vacuum_goto` | data: { entity_id: <allowed vacuum>, x: int, y: int } (must also be in `permissions.services`) |
+
 <!-- /generated -->
 
 ## Related entities (planned)
@@ -175,7 +259,7 @@ consent. Until then `homatic validate` and registry CI reject manifests that dec
 
 Access tokens and credentials · arbitrary WebSocket messages or REST paths · the file system · other plugins'
 data · the dashboard around the card · the user's location (except through `person`/`device_tracker`
-entities granted as sensitive) · opening URLs or apps · running in widgets, notifications or the background.
+entities granted as sensitive) · opening URLs or apps (`url` actions) · running in widgets, notifications or the background.
 
 ## What users see
 

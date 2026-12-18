@@ -48,7 +48,7 @@ export default function MyCard() {
   "id": "my-card", "name": "My Card", "version": "1.0.0",
   "description": "A light with a switch.", "author": { "name": "Your Name" }, "license": "MIT",
   "source": "https://github.com/homatic-community/plugins/tree/main/plugins/my-card",
-  "cardTypes": ["custom:my-card"], "sdk": "^0.1.0",
+  "cardTypes": ["custom:my-card"], "sdk": "^0.2.0",
   "permissions": { "entities": { "fromConfig": true, "configKeys": ["entity"] }, "services": ["light.toggle"] }
 }
 ```

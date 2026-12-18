@@ -1,5 +1,5 @@
 import { ROOT_ID, TEXT_TYPE, isCallbackRef, type Op, type Props, type PropValue } from "@homatic/renderer";
-import { PRIMITIVES, type PrimitiveSpec } from "@homatic/sdk/internal";
+import { COLOR_TOKENS, CONFIG_PATH_PATTERN, HEX_COLOR_PATTERN, PRIMITIVES, type DataShape, type PrimitiveSpec } from "@homatic/sdk/internal";
 import { LIMITS } from "@homatic/sdk";
 
 export interface TreeNode {
@@ -19,35 +19,159 @@ export class SchemaError extends Error {
 
 const specs = PRIMITIVES as Record<string, PrimitiveSpec>;
 
+/*
+ * Validation rules (the app's PrimitiveSchema.check / PluginTree.checkSize must do exactly the same):
+ * - unknown primitive / unknown prop → reject.
+ * - number: finite, min ≤ v ≤ max. string: length (UTF-16 units) ≤ maxLength and, if `pattern`, the whole string
+ *   matches it. enum: one of `values`. boolean. callback: `{"$cb": n}`.
+ * - color: a string that is a COLOR_TOKENS entry, one of the prop's `extra` values, or matches
+ *   HEX_COLOR_PATTERN (`#rrggbb` / `#rrggbbaa`, case-insensitive).
+ * - data: first its JSON (UTF-8, as JSON.stringify writes it) is ≤ `maxBytes`; then the value is walked against
+ *   `shape`: number (finite, min/max if set; `null` only when `nullable`), string (maxLength, pattern), boolean,
+ *   color (as above), enum, array (≤ maxItems, every item), object (plain object, no keys outside `properties`,
+ *   every `required` key present); then, if `total`, the summed length of every array found under key
+ *   `total.key` (at any depth) is ≤ `total.max`. Errors name the path, e.g. `Chart.series[1].y[3]: wrong type`.
+ * - size: the JSON bytes of all props EXCEPT data-kind props are ≤ LIMITS.maxPropBytes.
+ */
 /** Why `props` don't fit primitive `type` (as the app's PrimitiveSchema.check), or undefined. */
 export function checkProps(type: string, props: Props): string | undefined {
   const spec = specs[type];
   if (!spec) return `unknown primitive ${type}`;
+  const sized: Props = {};
   for (const [k, v] of Object.entries(props)) {
     const p = spec.props[k];
     if (!p) return `${type}: unknown prop ${k}`;
-    const bad = checkValue(p, v);
-    if (bad) return `${type}.${k}: ${bad}`;
+    const bad = checkValue(p, v, `${type}.${k}`);
+    if (bad) return bad;
+    if (p.kind !== "data") sized[k] = v;
   }
+  if (jsonBytes(sized) > LIMITS.maxPropBytes) return `${type}: props over ${LIMITS.maxPropBytes} bytes`;
   return undefined;
 }
 
-function checkValue(p: PrimitiveSpec["props"][string], v: PropValue): string | undefined {
+const HEX = new RegExp(HEX_COLOR_PATTERN);
+const regexes = new Map<string, RegExp>();
+const matches = (pattern: string, s: string) => {
+  let r = regexes.get(pattern);
+  if (!r) regexes.set(pattern, (r = new RegExp(pattern)));
+  return r.test(s);
+};
+const encoder = new TextEncoder();
+const jsonBytes = (v: unknown) => encoder.encode(JSON.stringify(v)).length;
+
+/** Whether `v` is a valid colour value (token, `extra`, or hex). */
+export function isColor(v: unknown, extra: readonly string[] = []): boolean {
+  return typeof v === "string" && ((COLOR_TOKENS as readonly string[]).includes(v) || extra.includes(v) || HEX.test(v));
+}
+
+function checkValue(p: PrimitiveSpec["props"][string], v: PropValue, at: string): string | undefined {
+  const bad = (why: string) => `${at}: ${why}`;
   switch (p.kind) {
     case "number":
-      if (typeof v !== "number") return "wrong type";
-      return Number.isFinite(v) && v >= p.min && v <= p.max ? undefined : `${v} out of range`;
+      if (typeof v !== "number") return bad("wrong type");
+      return Number.isFinite(v) && v >= p.min && v <= p.max ? undefined : bad(`${v} out of range`);
     case "string":
-      if (typeof v !== "string") return "wrong type";
-      return v.length > p.maxLength ? `longer than ${p.maxLength}` : undefined;
+      if (typeof v !== "string") return bad("wrong type");
+      if (v.length > p.maxLength) return bad(`longer than ${p.maxLength}`);
+      return p.pattern && !matches(p.pattern, v) ? bad("doesn't match the pattern") : undefined;
     case "enum":
-      if (typeof v !== "string") return "wrong type";
-      return p.values.includes(v) ? undefined : `${v} not allowed`;
+      if (typeof v !== "string") return bad("wrong type");
+      return p.values.includes(v) ? undefined : bad(`${v} not allowed`);
     case "boolean":
-      return typeof v === "boolean" ? undefined : "wrong type";
+      return typeof v === "boolean" ? undefined : bad("wrong type");
     case "callback":
-      return isCallbackRef(v) ? undefined : "bad callback";
+      return isCallbackRef(v) ? undefined : bad("bad callback");
+    case "color":
+      if (typeof v !== "string") return bad("wrong type");
+      return isColor(v, p.extra) ? undefined : bad(`${v} is not a colour`);
+    case "data": {
+      const bytes = jsonBytes(v);
+      if (bytes > p.maxBytes) return bad(`${bytes} bytes, over ${p.maxBytes}`);
+      const why = checkShape(p.shape, v, at);
+      if (why) return why;
+      if (p.total) {
+        const n = countUnder(v, p.total.key);
+        if (n > p.total.max) return bad(`${n} ${p.total.key} values in total, over ${p.total.max}`);
+      }
+      return undefined;
+    }
   }
+}
+
+function checkShape(s: DataShape, v: PropValue, at: string): string | undefined {
+  const bad = (why: string) => `${at}: ${why}`;
+  switch (s.type) {
+    case "number":
+      if (v === null && s.nullable) return undefined;
+      if (typeof v !== "number" || !Number.isFinite(v)) return bad("wrong type");
+      return (s.min !== undefined && v < s.min) || (s.max !== undefined && v > s.max) ? bad(`${v} out of range`) : undefined;
+    case "string":
+      if (typeof v !== "string") return bad("wrong type");
+      if (v.length > s.maxLength) return bad(`longer than ${s.maxLength}`);
+      return s.pattern && !matches(s.pattern, v) ? bad("doesn't match the pattern") : undefined;
+    case "boolean":
+      return typeof v === "boolean" ? undefined : bad("wrong type");
+    case "color":
+      return isColor(v) ? undefined : bad(`${typeof v === "string" ? v : "value"} is not a colour`);
+    case "enum":
+      return typeof v === "string" && s.values.includes(v) ? undefined : bad(`${String(v)} not allowed`);
+    case "array": {
+      if (!Array.isArray(v)) return bad("wrong type");
+      if (v.length > s.maxItems) return bad(`more than ${s.maxItems} items`);
+      for (let i = 0; i < v.length; i++) {
+        const why = checkShape(s.items, v[i], `${at}[${i}]`);
+        if (why) return why;
+      }
+      return undefined;
+    }
+    case "object": {
+      if (typeof v !== "object" || v === null || Array.isArray(v)) return bad("wrong type");
+      for (const [k, x] of Object.entries(v)) {
+        const ps = s.properties[k];
+        if (!ps) return bad(`unknown key ${k}`);
+        const why = checkShape(ps, x, `${at}.${k}`);
+        if (why) return why;
+      }
+      for (const k of s.required ?? []) if (!(k in v)) return bad(`missing ${k}`);
+      return undefined;
+    }
+  }
+}
+
+function countUnder(v: PropValue, key: string): number {
+  if (Array.isArray(v)) return v.reduce<number>((n, x) => n + countUnder(x, key), 0);
+  if (typeof v !== "object" || v === null) return 0;
+  let n = 0;
+  for (const [k, x] of Object.entries(v)) n += k === key && Array.isArray(x) ? x.length : countUnder(x, key);
+  return n;
+}
+
+/**
+ * The subtree of `config` at a ChildCard `configPath` (`cards[2]`, `card`, `sections[0].cards[1]`), or undefined
+ * when the path is malformed or leads nowhere. The host renders only a card object (one with a string `type`)
+ * found this way: a plugin can pick from its own config but never build a card.
+ */
+export function resolveConfigPath(config: unknown, path: string): unknown {
+  if (!matches(CONFIG_PATH_PATTERN, path)) return undefined;
+  let cur: unknown = config;
+  for (const m of path.matchAll(/([A-Za-z_][A-Za-z0-9_]*)|\[([0-9]+)\]/g)) {
+    if (m[1] !== undefined) {
+      if (typeof cur !== "object" || cur === null || Array.isArray(cur) || !Object.hasOwn(cur, m[1])) return undefined;
+      cur = (cur as Record<string, unknown>)[m[1]];
+    } else {
+      if (!Array.isArray(cur)) return undefined;
+      cur = cur[Number(m[2])];
+    }
+  }
+  return cur;
+}
+
+/** The card config a ChildCard shows, or undefined (not an object with a string `type`). */
+export function childCardConfig(config: unknown, path: string): Record<string, unknown> | undefined {
+  const c = resolveConfigPath(config, path);
+  return typeof c === "object" && c !== null && !Array.isArray(c) && typeof (c as { type?: unknown }).type === "string"
+    ? (c as Record<string, unknown>)
+    : undefined;
 }
 
 /** Applies op batches like the app does (and throws a `SchemaError` where the app would reject the batch). */
@@ -115,7 +239,7 @@ export class OpTree {
     }
   }
 
-  /** Text only inside `Text`/`Button`, nodes only inside stacks and the root, nothing in leaf primitives. */
+  /** Text only inside `Text`/`Button`, nodes only inside containers and the root, nothing in leaf primitives. */
   private checkChild(p: TreeNode, c: TreeNode) {
     const isText = c.type === TEXT_TYPE;
     if (p.id === ROOT_ID) { if (isText) throw new SchemaError("text at the root"); return; }

@@ -24,6 +24,34 @@ export const LIMITS = {
   maxBundleBytes: 262144,
   /** Bytes of the packed plugin.tgz. */
   maxPackageBytes: 1048576,
+  /** Longest window of `useHistory`/`useStatistics`/`useLogbook`, in days. */
+  maxHistoryDays: 31,
+  /** Entities (or statistic ids) in one history/statistics/logbook/calendar request. */
+  maxHistoryEntities: 16,
+  /** Points per entity `useHistory` returns at most (`maxPoints` is capped to this; the host downsamples). */
+  maxHistoryPoints: 1000,
+  /** Rows per statistic id `useStatistics` returns at most. */
+  maxStatisticsRows: 1000,
+  /** Entries `useLogbook` returns at most (the newest are kept). */
+  maxLogbookEntries: 500,
+  /** Longest window of `useCalendarEvents`, in days. */
+  maxCalendarDays: 62,
+  /** Events `useCalendarEvents` returns at most (the earliest are kept). */
+  maxCalendarEvents: 500,
+  /** Data points (summed `y` values over all series) of one Chart. */
+  maxChartPoints: 2000,
+  /** Series of one Chart. */
+  maxChartSeries: 8,
+  /** JSON bytes of a Chart's `series` (2000 points with epoch-ms `x` fit). */
+  maxChartBytes: 98304,
+  /** Bytes of one Path's `d`. */
+  maxPathBytes: 8192,
+  /** Options of one Picker. */
+  maxPickerOptions: 50,
+  /** Bytes of one host-loaded Image (larger ones show the fallback). */
+  maxImageBytes: 2097152,
+  /** Shortest `useNow` interval, in ms. */
+  minNowIntervalMs: 1000,
   /** A single JS job longer than this disables the plugin (watchdog), in ms. */
   watchdogMs: 250,
 } as const;

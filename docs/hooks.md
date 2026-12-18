@@ -106,6 +106,115 @@ const result = await api.post<T>(path, body);   // POST /api/<path> on the conne
 REST calls allowed by the profile: exact path, validated body, no redirects, response filtered. The plugin
 never sees the URL or token.
 
+## Data hooks (SDK 0.2)
+
+Times on the wire are epoch milliseconds, except forecast `datetime` and calendar `start`/`end`, which keep
+Home Assistant's strings. Windows are `{ hours }` (rolling, ends at the app's "now") or `{ start, end? }`
+(numbers, ISO strings or `Date`s; `end` defaults to now). Every entity must be readable for the card
+([permissions.md](permissions.md#entities)); one that isn't rejects the whole request with `EDENIED`.
+Up to 16 entities per request ([limits.md](limits.md)). Like `useRequest`, they re-fetch after a reconnect and
+on `refresh()`.
+In tests and stories, the `history`, `statistics`, `logbook`, `forecasts` and `calendars` render options feed
+them, often from the `mock` generators ([testing.md](testing.md#mock-data)).
+
+## useHistory
+
+```ts
+const { data, error, loading, refresh } = useHistory(ids, { hours: 24, attribute?, maxPoints: 200 });
+// data: { [entity_id]: { t, s, v?, a? }[] }
+```
+
+Recorded states (needs [`permissions.history`](permissions.md#history)). `s` is the state, `v` the numeric
+value (of `attribute` if given, else of the state), `a` the raw attribute value. The app downsamples to
+`maxPoints` per entity (≤ 1000, first and last kept). A window without `end` stays live: later state changes
+are appended and, with `hours`, points older than the window are dropped. `ELIMIT`: window over 31 days.
+
+## useStatistics
+
+```ts
+const { data } = useStatistics(ids, { period: "hour", hours: 24, types?: ["change"] });
+// data: { [statistic_id]: { start, end, mean?, min?, max?, sum?, state?, change? }[] }
+```
+
+Long-term statistics (the energy dashboard's data), needs `permissions.history`. `period`: `5minute`, `hour`,
+`day`, `week`, `month`. Measurements carry mean/min/max, counters sum/state/change. `EINVALID`: unknown period
+or type; `ELIMIT`: over 31 days or more than 1000 buckets.
+
+## useLogbook
+
+```ts
+const { data } = useLogbook(ids, { hours: 24 });
+// data: { when, entity_id, state, cause?: { kind: "user" | "automation" | "script" | "service", name? } }[]
+```
+
+State changes, oldest first (at most 500, the newest kept); needs `permissions.history`. `cause.name` is the
+automation's or script's name; people are never named.
+
+## useForecast
+
+```ts
+const { forecast, error, loading } = useForecast("weather.home", "daily" | "hourly" | "twice_daily");
+```
+
+Live forecast of a readable `weather` entity (HA's `weather/subscribe_forecast`): items `{ datetime, condition,
+temperature, templow?, precipitation?, precipitation_probability?, humidity?, wind_speed?, wind_bearing?,
+is_daytime? }`. The first forecast arrives right after subscribing, updates when HA has new data. Counts as one
+of the card's subscriptions. `EINVALID`: not a weather entity or unsupported type.
+
+## useCalendarEvents
+
+```ts
+const { data } = useCalendarEvents(ids, { days: 7 } | { start, end });
+// data: { calendar, summary, start, end, allDay, location?, description? }[]
+```
+
+Events of readable calendars, sorted by start (`days` counts from the start of today). `calendar` is a
+**sensitive domain**: the manifest lists it in `entities.sensitiveDomains`. Timed events have ISO date-times,
+all-day events `YYYY-MM-DD` dates (end exclusive). `ELIMIT`: window over 62 days.
+
+## useAction
+
+```ts
+const run = useAction();
+await run(config.tap_action, entityId);
+```
+
+Performs a Lovelace action config the way the app's own cards do. `toggle` (readable entity, and the manifest
+allows `<domain>.toggle` or `homeassistant.toggle`), `perform-action` / `call-service` (same rules as
+`useService`, targets must be readable), `more-info` (the app's sheet, readable entity), `navigate` (an app
+path such as `/lovelace/1` or `#anchor`). `url` rejects with `EDENIED`, unknown actions with `EINVALID`;
+`none` or a missing config do nothing. The entity comes from the action's `entity`, else from `run`'s
+second argument. A `confirmation` is shown by the app before running.
+
+## useEntities
+
+```ts
+const batteries = useEntities({ domain: "sensor", deviceClass: "battery", area?: "kitchen" });
+```
+
+The card's readable entities matching the filter, sorted by id, live. It only filters what the card can
+already see; a whole-home card asks for [`entities.domains`](permissions.md#entities) in its manifest. `area`
+loads the areas once (like `useAreas`).
+
+## useAreas
+
+```ts
+const { data } = useAreas();
+// data: { areas: { area_id, name, floor_id, icon, entities }[], floors: { floor_id, name, level, icon }[] }
+```
+
+Areas and floors holding at least one of the card's readable entities; `entities` lists only those. Other
+areas stay hidden.
+
+## useNow
+
+```ts
+const now = useNow(60_000);   // epoch ms
+```
+
+The current time, updated every `intervalMs` (at least 1000), aligned to whole intervals, so a minute clock
+flips on the minute. In `@homatic/testing` the clock is pinned (`now` option, `advance(ms)`).
+
 ## Not available yet
 
-`useHistory`, `useStatistics`, `useRelatedEntity`, `useLocalization`, `useNavigation`: **planned**.
+`useRelatedEntity`, `useLocalization`: **planned**.

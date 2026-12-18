@@ -1,10 +1,41 @@
 import { createElement, type ComponentType } from "react";
 import { createRenderer, isCallbackRef } from "@homatic/renderer";
-import type { HassEntity, HostBridge, JSONValue, RequestKind } from "@homatic/sdk";
+import { LIMITS, type ActionConfig, type Area, type CalendarEvent, type Floor, type ForecastItem, type HassEntity, type HistoryPoint, type HostBridge, type JSONValue, type LogbookEntry, type RequestKind, type StatisticsPeriod, type StatisticsRow } from "@homatic/sdk";
 import { HomaticError, RootContext, RootStore, SharedStorage } from "@homatic/sdk/internal";
-import { OpTree, SchemaError, checkProps, serialize, textOf, type TreeNode } from "./tree.ts";
+import { OpTree, SchemaError, checkProps, childCardConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode } from "./tree.ts";
+import { MOCK_NOW, startOfDay } from "./mock/core.ts";
+import type { CalendarFixture, ForecastFixture, HistoryFixture, LogbookFixture, StatisticsFixture } from "./mock/data.ts";
 
-export { OpTree, SchemaError, checkProps, serialize, textOf, type TreeNode };
+export { OpTree, SchemaError, checkProps, childCardConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode };
+export { mock } from "./mock/index.ts";
+export type * from "./mock/index.ts";
+
+/** Domains the app treats as sensitive: readable only when the manifest lists them in `entities.sensitiveDomains`. */
+export const SENSITIVE_DOMAINS = ["lock", "alarm_control_panel", "camera", "person", "device_tracker", "cover", "siren", "calendar"] as const;
+const SENSITIVE_COVERS = ["garage", "gate", "door"];
+
+/** The parts of a plugin manifest's `permissions` the mock enforces (a whole manifest.json can be passed). */
+export interface MockPermissions {
+  services?: string[];
+  storage?: number;
+  integrations?: string[];
+  /** `history`, `statistics` and `logbook` requests. */
+  history?: boolean;
+  entities?: {
+    fromConfig?: boolean;
+    configKeys?: string[];
+    extra?: string[];
+    sensitiveDomains?: string[];
+    /** Every entity of these domains (optionally one device class) is readable. */
+    domains?: { domain: string; deviceClass?: string }[];
+  };
+}
+
+/** One `useAction` run that the app would perform. */
+export interface ActionRun { action: ActionConfig; entity?: string }
+
+/** An area fixture (`floor_id`/`icon` default to null). */
+export interface MockArea { area_id: string; name: string; floor_id?: string | null; icon?: string | null; entities: string[] }
 
 /** A fake integration behind a profile name (what the app's integration profiles reach in Home Assistant). */
 export interface MockIntegration {
@@ -16,14 +47,36 @@ export interface RenderOptions {
   config?: Record<string, JSONValue>;
   /** entity_id → state string or a partial entity. */
   entities?: Record<string, string | Partial<HassEntity>>;
-  /** The plugin's manifest: `permissions.services`, `storage` and `integrations` are enforced like the app does. */
-  manifest?: { permissions?: { services?: string[]; storage?: number; integrations?: string[] } };
+  /**
+   * The plugin's manifest: `permissions.services`, `storage`, `integrations`, `history`, `entities.sensitiveDomains`
+   * and `entities.domains` are enforced like the app does. Entities: with `permissions.entities` and no integration
+   * profiles, only fixture entities named in the config, in `extra` or matched by `domains` are readable (a profile
+   * can make more readable, so with integrations every fixture entity is). Sensitive domains always need their grant.
+   */
+  manifest?: { permissions?: MockPermissions };
   storage?: Record<string, JSONValue>;
   theme?: { colorScheme: "light" | "dark" };
   locale?: { language: string; uses24h: boolean };
   integrations?: Record<string, MockIntegration>;
   /** Make every service call fail with this code. */
   serviceError?: "EFAILED" | "EDENIED";
+  /** `useHistory` data: entity_id → points, or a generator like `mock.history.auto`. */
+  history?: Record<string, HistoryPoint[]> | HistoryFixture;
+  /** `useStatistics` data: statistic id → rows, or a generator like `mock.statistics`. */
+  statistics?: Record<string, StatisticsRow[]> | StatisticsFixture;
+  /** `useLogbook` data: entity_id → entries, or a generator like `mock.logbook`. */
+  logbook?: Record<string, LogbookEntry[]> | LogbookFixture;
+  /** `useForecast` data: entity_id → items per type, or a generator like `mock.forecast`. */
+  forecasts?: Record<string, Partial<Record<"daily" | "hourly" | "twice_daily", ForecastItem[]>>> | ForecastFixture;
+  /** `useCalendarEvents` data: calendar entity_id → events, or a generator like `mock.calendar.events`. */
+  calendars?: Record<string, CalendarEvent[]> | CalendarFixture;
+  /** `useAreas` data (filtered to readable entities like the app does). */
+  areas?: MockArea[];
+  floors?: Floor[];
+  /** The host's "now" (epoch ms or Date) for `useNow` and relative windows; default `mock.NOW`. `"live"`: the real clock. */
+  now?: number | Date | "live";
+  /** What the app would show for a `ChildCard` at a config path (see `Rendered.childCard`). */
+  childCards?: Record<string, string>;
   /** Called after every commit the tree accepted, and once with the error when one is rejected (storybook). */
   onCommit?(tree: OpTree, error?: unknown): void;
 }
@@ -43,6 +96,25 @@ export interface Rendered {
   press(n: TreeNode): Promise<void>;
   /** Flips a Toggle to `value`. */
   toggle(n: TreeNode, value: boolean): Promise<void>;
+  /** Drags a Slider to `value`: `onChange`, then `onEnd` (unless `{end: false}`). */
+  slide(n: TreeNode, value: number, opts?: { end?: boolean }): Promise<void>;
+  /** Picks `value` in a Picker or DatePicker (`onChange`). */
+  pick(n: TreeNode, value: JSONValue): Promise<void>;
+  /** Types into a TextField (`onChange` with the whole text), then `onSubmit` with `{submit: true}`. */
+  type(n: TreeNode, text: string, opts?: { submit?: boolean }): Promise<void>;
+  longPress(n: TreeNode): Promise<void>;
+  doubleTap(n: TreeNode): Promise<void>;
+  /** Taps a Pressable at `x`,`y` (0–1 of its size; `onTapLocation`). */
+  tapAt(n: TreeNode, x: number, y: number): Promise<void>;
+  swipe(n: TreeNode, direction: "left" | "right" | "up" | "down"): Promise<void>;
+  /** Scrubs/taps a Chart point (`onSelect`). */
+  select(n: TreeNode, point: { series: number; index: number }): Promise<void>;
+  /** Dismisses a Modal the way a swipe-down would (`onDismiss`). */
+  dismiss(n: TreeNode): Promise<void>;
+  /** Moves the host clock (`useNow`, relative windows) by `ms`. */
+  advance(ms: number): Promise<void>;
+  /** The config subtree a ChildCard node shows and what the app renders for it (the `childCards` fixture). */
+  childCard(n: TreeNode): { path: string; card: Record<string, JSONValue>; text: string };
   setEntity(id: string, e: string | Partial<HassEntity>): Promise<void>;
   /** Delivers an event to subscriptions of `profile`/`eventType`. */
   emit(profile: string, eventType: string, data: JSONValue): Promise<void>;
@@ -50,6 +122,8 @@ export interface Rendered {
   settle(): Promise<void>;
   unmount(): void;
   calls: ServiceCall[];
+  /** Every `useAction` run the app accepted (toggle and perform-action also land in `calls`). */
+  actions: ActionRun[];
   requests: { kind: RequestKind; payload: JSONValue }[];
   storage: SharedStorage;
   subscriptions(): number;
@@ -59,6 +133,16 @@ export interface Rendered {
 function toEntity(id: string, e: string | Partial<HassEntity>): HassEntity {
   const base: HassEntity = { entity_id: id, state: "unknown", attributes: {}, last_changed: "", last_updated: "" };
   return typeof e === "string" ? { ...base, state: e } : { ...base, ...e, entity_id: id };
+}
+
+const PERIOD_SECONDS: Record<string, number> = { "5minute": 300, hour: 3600, day: 86400, week: 604800, month: 2592000 };
+const STAT_TYPES = ["mean", "min", "max", "sum", "state", "change"];
+const FORECAST_TYPES = ["daily", "hourly", "twice_daily"];
+
+/** Evenly spaced points, first and last kept (the app downsamples the same way). */
+export function downsample<T>(points: T[], max: number): T[] {
+  if (points.length <= max) return points;
+  return Array.from({ length: max }, (_, i) => points[Math.round(i * (points.length - 1) / (max - 1))]);
 }
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -71,10 +155,18 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     commit(_r, ops) {
       // A rejected batch is the app's error state: the card stays broken, like there.
       if (errors.length) return;
-      try { tree.apply(ops); opts.onCommit?.(tree); } catch (e) { errors.push(e); opts.onCommit?.(tree, e); }
+      try { tree.apply(ops); checkModals(); opts.onCommit?.(tree); } catch (e) { errors.push(e); opts.onCommit?.(tree, e); }
     },
     onError(_r, e) { errors.push(e); opts.onCommit?.(tree, e); },
   });
+  // Like the app, a Modal may only open while handling a user interaction (until the UI settles again).
+  let gesture = false;
+  let presented = new Set<number>();
+  function checkModals() {
+    const now = new Set(walk(tree.root, []).filter((n) => n.type === "Modal" && n.props.presented === true).map((n) => n.id));
+    for (const id of now) if (!presented.has(id) && !gesture) throw new SchemaError("Modal: presented only right after a user interaction");
+    presented = now;
+  }
   const storage = new SharedStorage({ ...(opts.storage ?? {}) });
   const store = new RootStore(storage);
   const calls: ServiceCall[] = [];
@@ -82,11 +174,85 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
   const subs = new Map<number, { profile: string; eventType: string }>();
   let nextSub = 1;
   const perms = opts.manifest?.permissions;
+  const actions: ActionRun[] = [];
+  let now = opts.now === "live" ? undefined : opts.now instanceof Date ? opts.now.getTime() : (opts.now ?? MOCK_NOW);
+  store.clock = () => now ?? Date.now();
+
+  // What the app would let this card read.
+  const config = opts.config ?? {};
+  const configRefs = new Set<string>();
+  (function scan(v: JSONValue) {
+    if (typeof v === "string") configRefs.add(v);
+    else if (Array.isArray(v)) v.forEach(scan);
+    else if (v && typeof v === "object") Object.values(v).forEach(scan);
+  })(config);
+  const strict = !!perms?.entities && !(perms.integrations ?? []).length;
+  function grantable(e: HassEntity): boolean {
+    const domain = e.entity_id.split(".")[0];
+    const sensitive = (SENSITIVE_DOMAINS as readonly string[]).includes(domain)
+      && (domain !== "cover" || SENSITIVE_COVERS.includes(String(e.attributes.device_class ?? "")));
+    if (perms && sensitive && !(perms.entities?.sensitiveDomains ?? []).includes(domain)) return false;
+    if (!strict) return true;
+    const ent = perms!.entities!;
+    if (ent.fromConfig && configRefs.has(e.entity_id)) return true;
+    if ((ent.extra ?? []).includes(e.entity_id)) return true;
+    return (ent.domains ?? []).some((g) => g.domain === domain && !(SENSITIVE_DOMAINS as readonly string[]).includes(domain)
+      && (g.deviceClass === undefined || g.deviceClass === e.attributes.device_class));
+  }
+  const readable = (id: JSONValue) => typeof id === "string" && !!store.entities[id];
+  const fail = (code: "EDENIED" | "EINVALID" | "ELIMIT"): never => { throw new HomaticError(code); };
+  const ids = (v: JSONValue, max: number) => {
+    if (!Array.isArray(v) || !v.length || !v.every((x) => typeof x === "string")) fail("EINVALID");
+    if ((v as string[]).length > max) fail("ELIMIT");
+    for (const id of v as string[]) if (!readable(id)) fail("EDENIED");
+    return v as string[];
+  };
+  /** `{hours}` or `{start, end?}` → [start, end] epoch ms, at most `maxDays`. */
+  function windowOf(p: Record<string, JSONValue>, maxDays: number): [number, number] {
+    const t = store.clock();
+    let start: number, end: number;
+    if (p.start !== undefined) {
+      if (typeof p.start !== "number" || (p.end !== undefined && typeof p.end !== "number")) fail("EINVALID");
+      start = p.start as number; end = (p.end as number | undefined) ?? t;
+    } else if (typeof p.hours === "number" && p.hours > 0) {
+      end = t; start = t - p.hours * 3_600_000;
+    } else if (typeof p.days === "number" && p.days > 0) {
+      start = startOfDay(t); end = start + p.days * 86_400_000;
+    } else return fail("EINVALID");
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) fail("EINVALID");
+    if (end - start > maxDays * 86_400_000) fail("ELIMIT");
+    return [start, end];
+  }
+  function fixture<R, Q>(fx: Record<string, R> | ((id: string, q: Q, e: HassEntity | undefined) => R | undefined) | undefined, id: string, q: Q): R | undefined {
+    if (typeof fx === "function") return fx(id, q, store.entities[id]);
+    return fx?.[id];
+  }
+  const requireHistory = () => { if (perms && !perms.history) fail("EDENIED"); };
+  const historyOf = (id: string, start: number, end: number, attribute?: string): HistoryPoint[] => {
+    const pts = fixture(opts.history, id, { start, end, attribute }) ?? [];
+    if (typeof opts.history === "function") return pts;
+    // Recorded points: the window, plus the state at its start.
+    const before = pts.filter((x) => x.t <= start).at(-1);
+    return [...(before ? [{ ...before, t: start }] : []), ...pts.filter((x) => x.t > start && x.t <= end)];
+  };
+  const subscribe = (profile: string, eventType: string) => {
+    if (subs.size >= LIMITS.maxSubscriptions) fail("ELIMIT");
+    const id = nextSub++;
+    subs.set(id, { profile, eventType });
+    return id;
+  };
+  function service(name: string, data: Record<string, JSONValue>, target: JSONValue | undefined) {
+    if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/.test(name)) fail("EINVALID");
+    if (perms && !(perms.services ?? []).includes(name)) fail("EDENIED");
+    if (opts.serviceError) throw new HomaticError(opts.serviceError);
+    const [domain, svc] = name.split(".");
+    calls.push({ domain, service: svc, data, target });
+  }
 
   const bridge: HostBridge = {
     async request(_rootId, kind, payload) {
       requests.push({ kind, payload });
-      const p = payload as Record<string, JSONValue>;
+      const p = (payload ?? {}) as Record<string, JSONValue>;
       const profileAllowed = (name: JSONValue) => !perms || (perms.integrations ?? []).includes(String(name));
       switch (kind) {
         case "service": {
@@ -115,13 +281,119 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
         }
         case "subscribe": {
           if (!opts.integrations?.[String(p.profile)] || !profileAllowed(p.profile)) throw new HomaticError("EDENIED");
-          const id = nextSub++;
-          subs.set(id, { profile: String(p.profile), eventType: String(p.eventType) });
-          return { subscription: id };
+          return { subscription: subscribe(String(p.profile), String(p.eventType)) };
         }
         case "unsubscribe":
           subs.delete(Number(p.subscription));
           return null;
+        case "history": {
+          requireHistory();
+          const list = ids(p.entity_ids, LIMITS.maxHistoryEntities);
+          const [start, end] = windowOf(p, LIMITS.maxHistoryDays);
+          if (p.attribute !== undefined && typeof p.attribute !== "string") fail("EINVALID");
+          if (p.maxPoints !== undefined && (typeof p.maxPoints !== "number" || p.maxPoints < 2)) fail("EINVALID");
+          const max = Math.min(Number(p.maxPoints ?? 200), LIMITS.maxHistoryPoints);
+          const out: Record<string, JSONValue> = {};
+          for (const id of list) out[id] = downsample(historyOf(id, start, end, p.attribute as string | undefined), max) as unknown as JSONValue;
+          return out;
+        }
+        case "statistics": {
+          requireHistory();
+          const list = ids(p.statistic_ids, LIMITS.maxHistoryEntities);
+          const period = (p.period ?? "hour") as StatisticsPeriod;
+          const step = PERIOD_SECONDS[period];
+          if (!step) fail("EINVALID");
+          const types = p.types as string[] | undefined;
+          if (types !== undefined && (!Array.isArray(types) || !types.every((t) => STAT_TYPES.includes(t)))) fail("EINVALID");
+          const [start, end] = windowOf(p, LIMITS.maxHistoryDays);
+          if ((end - start) / 1000 / step > LIMITS.maxStatisticsRows) fail("ELIMIT");
+          const out: Record<string, JSONValue> = {};
+          for (const id of list) {
+            const rows = (fixture(opts.statistics, id, { start, end, period }) ?? []).filter((r) => r.end > start && r.start < end);
+            out[id] = rows.map((r) => types ? Object.fromEntries(Object.entries(r).filter(([k]) => k === "start" || k === "end" || types.includes(k))) : r) as unknown as JSONValue;
+          }
+          return out;
+        }
+        case "logbook": {
+          requireHistory();
+          const list = ids(p.entity_ids, LIMITS.maxHistoryEntities);
+          const [start, end] = windowOf(p, LIMITS.maxHistoryDays);
+          const all = list.flatMap((id) => fixture(opts.logbook, id, { start, end }) ?? []).filter((x) => x.when >= start && x.when <= end);
+          all.sort((a, b) => a.when - b.when);
+          return all.slice(-LIMITS.maxLogbookEntries) as unknown as JSONValue;
+        }
+        case "forecast": {
+          const id = p.entity_id;
+          if (typeof id !== "string" || !id.startsWith("weather.") || !FORECAST_TYPES.includes(String(p.type))) fail("EINVALID");
+          if (!readable(id)) fail("EDENIED");
+          const type = p.type as "daily" | "hourly" | "twice_daily";
+          const fx = opts.forecasts;
+          const items = (typeof fx === "function" ? fx(id as string, { type, now: store.clock() }, store.entities[id as string]) : fx?.[id as string]?.[type]) ?? [];
+          const sid = subscribe("forecast", `${id}|${type}`);
+          // Like HA, the current forecast follows the subscription right away.
+          setTimeout(() => { if (subs.has(sid)) { store.emit(sid, items as unknown as JSONValue); renderer.flush(); } }, 0);
+          return { subscription: sid };
+        }
+        case "calendar": {
+          if (perms && !(perms.entities?.sensitiveDomains ?? []).includes("calendar")) fail("EDENIED");
+          const list = ids(p.entity_ids, LIMITS.maxHistoryEntities);
+          if (list.some((id) => !id.startsWith("calendar."))) fail("EINVALID");
+          const [start, end] = windowOf(p, LIMITS.maxCalendarDays);
+          const all = list.flatMap((id) => fixture(opts.calendars, id, { start, end, now: store.clock() }) ?? [])
+            .filter((ev) => Date.parse(ev.end) > start && Date.parse(ev.start) < end);
+          all.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+          return all.slice(0, LIMITS.maxCalendarEvents) as unknown as JSONValue;
+        }
+        case "action": {
+          const a = p.action as Record<string, JSONValue> | undefined;
+          if (!a || typeof a !== "object" || Array.isArray(a) || typeof a.action !== "string") return fail("EINVALID");
+          const entity = typeof a.entity === "string" ? a.entity : typeof p.entity_id === "string" ? p.entity_id : undefined;
+          const log = () => actions.push({ action: a as ActionConfig, ...(entity ? { entity } : {}) });
+          switch (a.action) {
+            case "none": return null;
+            case "url": return fail("EDENIED");
+            case "toggle": {
+              if (!entity) fail("EINVALID");
+              if (!readable(entity!)) fail("EDENIED");
+              const domain = entity!.split(".")[0];
+              if (perms && !(perms.services ?? []).some((s) => s === `${domain}.toggle` || s === "homeassistant.toggle")) fail("EDENIED");
+              if (opts.serviceError) throw new HomaticError(opts.serviceError);
+              calls.push({ domain, service: "toggle", data: {}, target: { entity_id: entity! } });
+              log();
+              return null;
+            }
+            case "more-info":
+              if (!entity) fail("EINVALID");
+              if (!readable(entity!)) fail("EDENIED");
+              log();
+              return null;
+            case "navigate": {
+              const path = a.navigation_path;
+              if (typeof path !== "string" || !/^[/#]/.test(path) || path.length > 256 || path.includes("://")) fail("EINVALID");
+              log();
+              return null;
+            }
+            case "perform-action":
+            case "call-service": {
+              const name = a.action === "perform-action" ? a.perform_action : (a.service ?? a.perform_action);
+              if (typeof name !== "string") fail("EINVALID");
+              const data = ((a.data ?? a.service_data ?? {}) as Record<string, JSONValue>);
+              const targets = [data.entity_id, (a.target as Record<string, JSONValue> | undefined)?.entity_id].flatMap((v) => v === undefined ? [] : Array.isArray(v) ? v : [v]);
+              if (targets.some((t) => !readable(t))) fail("EDENIED");
+              service(name as string, data, a.target);
+              log();
+              return null;
+            }
+          }
+          return fail("EINVALID");
+        }
+        case "areas": {
+          const areas: Area[] = (opts.areas ?? [])
+            .map((a) => ({ area_id: a.area_id, name: a.name, floor_id: a.floor_id ?? null, icon: a.icon ?? null, entities: a.entities.filter(readable) }))
+            .filter((a) => a.entities.length > 0);
+          const floors = (opts.floors ?? []).filter((f) => areas.some((a) => a.floor_id === f.floor_id));
+          return { areas, floors } as unknown as JSONValue;
+        }
       }
       throw new HomaticError("EINVALID");
     },
@@ -129,13 +401,14 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
   };
 
   const entities: Record<string, HassEntity> = {};
-  for (const [id, e] of Object.entries(opts.entities ?? {})) entities[id] = toEntity(id, e);
-  store.apply({ config: opts.config ?? {}, entities, theme: opts.theme ?? { colorScheme: "light" }, locale: opts.locale ?? { language: "en", uses24h: true }, epoch: 1 });
+  for (const [id, e] of Object.entries(opts.entities ?? {})) { const x = toEntity(id, e); if (grantable(x)) entities[id] = x; }
+  store.apply({ config, entities, theme: opts.theme ?? { colorScheme: "light" }, locale: opts.locale ?? { language: "en", uses24h: true }, epoch: 1 });
   const root = { rootId: 1, bridge, store };
   renderer.render(1, createElement(RootContext.Provider, { value: root }, createElement(Component)));
 
   async function settle() {
     for (let i = 0; i < 5; i++) { await tick(); renderer.flush(); }
+    gesture = false;
     if (errors.length) throw errors[0];
   }
   await settle();
@@ -145,6 +418,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
   function cb(n: TreeNode, prop: string) {
     const ref = n.props[prop];
     if (!isCallbackRef(ref)) throw new Error(`${n.type} has no ${prop}`);
+    gesture = true;
     return ref.$cb;
   }
 
@@ -166,7 +440,42 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     toString: () => tree.root.children.map((c) => serialize(c)).join("\n"),
     async press(n) { renderer.dispatch(1, cb(n, "onPress"), {}); await settle(); },
     async toggle(n, value) { renderer.dispatch(1, cb(n, "onChange"), { value }); await settle(); },
-    async setEntity(id, e) { store.apply({ entities: { [id]: toEntity(id, e) } }); renderer.flush(); await settle(); },
+    async slide(n, value, o = {}) {
+      renderer.dispatch(1, cb(n, "onChange"), { value });
+      if (o.end !== false && isCallbackRef(n.props.onEnd)) renderer.dispatch(1, cb(n, "onEnd"), { value });
+      await settle();
+    },
+    async pick(n, value) { renderer.dispatch(1, cb(n, "onChange"), { value }); await settle(); },
+    async type(n, text, o = {}) {
+      if (isCallbackRef(n.props.onChange)) renderer.dispatch(1, cb(n, "onChange"), { value: text });
+      if (o.submit) renderer.dispatch(1, cb(n, "onSubmit"), { value: text });
+      if (!isCallbackRef(n.props.onChange) && !o.submit) cb(n, "onChange");
+      await settle();
+    },
+    async longPress(n) { renderer.dispatch(1, cb(n, "onLongPress"), {}); await settle(); },
+    async doubleTap(n) { renderer.dispatch(1, cb(n, "onDoubleTap"), {}); await settle(); },
+    async tapAt(n, x, y) {
+      if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) throw new Error(`tapAt: x and y are 0–1, got ${x}, ${y}`);
+      renderer.dispatch(1, cb(n, "onTapLocation"), { x, y });
+      await settle();
+    },
+    async swipe(n, direction) { renderer.dispatch(1, cb(n, "onSwipe"), { direction }); await settle(); },
+    async select(n, point) { renderer.dispatch(1, cb(n, "onSelect"), point); await settle(); },
+    async dismiss(n) { renderer.dispatch(1, cb(n, "onDismiss"), {}); await settle(); },
+    async advance(ms) { now = store.clock() + ms; store.apply({}); renderer.flush(); await settle(); },
+    childCard(n) {
+      const path = n.props.configPath;
+      if (typeof path !== "string") throw new Error(`${n.type} has no configPath`);
+      const card = childCardConfig(config, path) as Record<string, JSONValue> | undefined;
+      if (!card) throw new Error(`configPath "${path}" is not a card in the config`);
+      return { path, card, text: opts.childCards?.[path] ?? `[${String(card.type)}]` };
+    },
+    async setEntity(id, e) {
+      const x = toEntity(id, e);
+      store.apply({ entities: { [id]: grantable(x) ? x : null } });
+      renderer.flush();
+      await settle();
+    },
     async emit(profile, eventType, data) {
       for (const [id, s] of subs) if (s.profile === profile && s.eventType === eventType) store.emit(id, data);
       renderer.flush();
@@ -174,7 +483,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     },
     settle,
     unmount() { renderer.unmount(1); },
-    calls, requests, storage,
+    calls, actions, requests, storage,
     subscriptions: () => subs.size,
     callbackCount: () => renderer.callbackCount(1),
   };

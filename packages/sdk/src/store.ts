@@ -55,6 +55,8 @@ export class RootStore {
   theme: Theme = { colorScheme: "light" };
   locale: Locale = { language: "en", uses24h: true };
   epoch = 0;
+  /** Wall clock in epoch ms (`useNow`); `@homatic/testing` pins it. */
+  clock: () => number = () => Date.now();
   private listeners = new Set<Listener>();
   private events = new Map<number, (data: JSONValue) => void>();
 

@@ -20,8 +20,8 @@ Three version numbers matter:
 
 ## Semver rules for the SDK
 
-- **0.x (now):** a minor bump (`0.1 → 0.2`) may break plugins; a patch never does. Use `^0.1.0`, which in
-  semver means `>=0.1.0 <0.2.0`.
+- **0.x (now):** a minor bump (`0.1 → 0.2`) may break plugins; a patch never does. Use `^0.2.0`, which in
+  semver means `>=0.2.0 <0.3.0`.
 - **1.0 and later:** breaking changes only in a major version, after at least one minor release that marks the
   old API deprecated (a warning from `homatic validate` and in the changelog).
 - New primitives, props, hooks and profiles are minor (additive).

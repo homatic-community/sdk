@@ -14,7 +14,21 @@ export type RequestKind =
   /** `{subscription}` → `null` */
   | "unsubscribe"
   /** `{profile, method, path, body}` → the JSON response, filtered by the profile */
-  | "rest";
+  | "rest"
+  /** `{entity_ids, hours | start+end (epoch ms), attribute?, maxPoints?}` → `{[id]: HistoryPoint[]}` (needs `permissions.history`) */
+  | "history"
+  /** `{statistic_ids, period, hours | start+end, types?}` → `{[id]: StatisticsRow[]}` (needs `permissions.history`) */
+  | "statistics"
+  /** `{entity_ids, hours | start+end}` → `LogbookEntry[]`, oldest first (needs `permissions.history`) */
+  | "logbook"
+  /** `{entity_id, type}` → `{subscription}`; `ForecastItem[]` arrive as events, the first one right away */
+  | "forecast"
+  /** `{entity_ids, days | start+end}` → `CalendarEvent[]` sorted by start (calendar is a sensitive domain) */
+  | "calendar"
+  /** `{action, entity_id?}` → `null`; a Lovelace action config, checked like the app's own tap actions */
+  | "action"
+  /** `{}` → `{areas: Area[], floors: Floor[]}`, only areas holding a readable entity */
+  | "areas";
 
 /**
  * The plugin's only way out of its sandbox. In the app it is backed by the frozen `__host` object;

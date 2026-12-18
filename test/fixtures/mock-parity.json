@@ -1,0 +1,171 @@
+{
+  "$comment": "Fixed samples of the deterministic mock generators. Checked by test/mock.test.ts (@homatic/testing) and by the app's MockBackend test, so web and app demo data stay identical. Times: epoch seconds, UTC. now = 2026-06-15T12:00:00Z.",
+  "now": 1781524800,
+  "seed": [
+    {
+      "id": "light.kitchen",
+      "value": 0.9619
+    },
+    {
+      "id": "sensor.mock_solar",
+      "value": 0.2089
+    },
+    {
+      "id": "climate.living_room",
+      "value": 0.7289
+    },
+    {
+      "id": "binary_sensor.front_door",
+      "value": 0.8813
+    },
+    {
+      "id": "sensor.árvíztűrő",
+      "value": 0.7179
+    }
+  ],
+  "wave": [
+    {
+      "id": "sensor.living_temp",
+      "base": 21.5,
+      "t": 1781524800,
+      "value": 20.4
+    },
+    {
+      "id": "sensor.living_temp",
+      "base": 21.5,
+      "t": 1781499600,
+      "value": 18.6
+    },
+    {
+      "id": "sensor.power",
+      "base": 1250,
+      "t": 1781525700,
+      "value": 1257.9
+    },
+    {
+      "id": "sensor.outdoor",
+      "base": -4,
+      "t": 1781265600,
+      "value": -4.5
+    }
+  ],
+  "energyRate": [
+    {
+      "id": "sensor.mock_solar",
+      "t": 0,
+      "value": 0
+    },
+    {
+      "id": "sensor.mock_solar",
+      "t": 1781524800,
+      "value": 1.6
+    },
+    {
+      "id": "sensor.mock_gas",
+      "t": 1781503200,
+      "value": 0.2
+    },
+    {
+      "id": "sensor.mock_water",
+      "t": 1781550000,
+      "value": 22
+    },
+    {
+      "id": "sensor.mock_device_tv",
+      "t": 1781557200,
+      "value": 0.12
+    }
+  ],
+  "numericHistory": {
+    "id": "sensor.living_temp",
+    "state": "21.5",
+    "start": 1781503200,
+    "end": 1781524800,
+    "points": [
+      {
+        "t": 1781503200,
+        "v": 19.7
+      },
+      {
+        "t": 1781503500,
+        "v": 19.8
+      },
+      {
+        "t": 1781503800,
+        "v": 19.9
+      },
+      {
+        "t": 1781504100,
+        "v": 19.9
+      },
+      {
+        "t": 1781504400,
+        "v": 19.9
+      },
+      {
+        "t": 1781504700,
+        "v": 19.9
+      }
+    ]
+  },
+  "flips": {
+    "id": "binary_sensor.front_door",
+    "state": "off",
+    "start": 1781438400,
+    "end": 1781524800,
+    "points": [
+      {
+        "t": 1781438400,
+        "s": "off"
+      },
+      {
+        "t": 1781440079.3999999,
+        "s": "on"
+      },
+      {
+        "t": 1781463142.8,
+        "s": "off"
+      },
+      {
+        "t": 1781509269.6000001,
+        "s": "on"
+      },
+      {
+        "t": 1781523000,
+        "s": "off"
+      }
+    ]
+  },
+  "solarStatistics": {
+    "id": "sensor.mock_solar",
+    "period": "hour",
+    "start": 1781438400,
+    "end": 1781524800,
+    "change": [
+      1.6,
+      1.54,
+      1.35,
+      1.05,
+      0.66,
+      0.23,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.23,
+      0.66,
+      1.05,
+      1.35,
+      1.54
+    ]
+  }
+}

@@ -22,9 +22,30 @@ shows the card's error state. Exceeding a request limit rejects the request with
 | `maxRequestBytes` | 16384 | Bytes of one request payload. |
 | `maxBundleBytes` | 262144 | Bytes of plugin.bundle.js. |
 | `maxPackageBytes` | 1048576 | Bytes of the packed plugin.tgz. |
+| `maxHistoryDays` | 31 | Longest window of `useHistory`/`useStatistics`/`useLogbook`, in days. |
+| `maxHistoryEntities` | 16 | Entities (or statistic ids) in one history/statistics/logbook/calendar request. |
+| `maxHistoryPoints` | 1000 | Points per entity `useHistory` returns at most (`maxPoints` is capped to this; the host downsamples). |
+| `maxStatisticsRows` | 1000 | Rows per statistic id `useStatistics` returns at most. |
+| `maxLogbookEntries` | 500 | Entries `useLogbook` returns at most (the newest are kept). |
+| `maxCalendarDays` | 62 | Longest window of `useCalendarEvents`, in days. |
+| `maxCalendarEvents` | 500 | Events `useCalendarEvents` returns at most (the earliest are kept). |
+| `maxChartPoints` | 2000 | Data points (summed `y` values over all series) of one Chart. |
+| `maxChartSeries` | 8 | Series of one Chart. |
+| `maxChartBytes` | 98304 | JSON bytes of a Chart's `series` (2000 points with epoch-ms `x` fit). |
+| `maxPathBytes` | 8192 | Bytes of one Path's `d`. |
+| `maxPickerOptions` | 50 | Options of one Picker. |
+| `maxImageBytes` | 2097152 | Bytes of one host-loaded Image (larger ones show the fallback). |
+| `minNowIntervalMs` | 1000 | Shortest `useNow` interval, in ms. |
 | `watchdogMs` | 250 | A single JS job longer than this disables the plugin (watchdog), in ms. |
 
 <!-- /generated -->
+
+## Primitive limits
+
+`data` props (`Chart.series`, `Picker.options`, `Path.d`, …) have their own byte cap instead of `maxPropBytes`
+(see [primitives](primitives.md)): a `Chart` takes at most `maxChartSeries` series, `maxChartPoints` points in total
+and `maxChartBytes` of JSON; `Path.d` at most `maxPathBytes`; a `Picker` at most `maxPickerOptions` options.
+A host-loaded `Image` over `maxImageBytes` shows the fallback instead.
 
 ## Watchdog
 

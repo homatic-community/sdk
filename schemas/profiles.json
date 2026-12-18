@@ -1,5 +1,5 @@
 {
-  "$comment": "Integration profiles available in the Homatic app. The app's Swift code is the source of truth (HANative/Plugins/Capabilities/IntegrationProfiles.swift); this list documents them and lets CI reject unknown names.",
+  "$comment": "Integration profiles available in the Homatic app. The app's Swift code is the source of truth (HANative/Plugins/Capabilities/IntegrationProfiles.swift); this list documents them and lets CI reject unknown names. `services` lists calls a profile constrains beyond permissions.services (they still have to be in the manifest).",
   "profiles": {
     "homatic_hello": {
       "version": 1,
@@ -24,8 +24,70 @@
         { "type": "scheduler/item", "fields": "{ schedule_id: <visible schedule> }" }
       ],
       "events": ["scheduler_updated"],
-      "rest": [
-        { "method": "POST", "path": "scheduler/edit", "body": "{ schedule_id: <visible schedule>, name?, weekdays?, timeslots?: [{ start, stop?, actions: [{ service: <same domain as entity>, entity_id: <allowed entity>, service_data?: <scalars> }], conditions?: [{ entity_id: <allowed entity>, attribute?, value, match_type }], condition_type?, track_conditions? }] (≤ 24), repeat_type?, start_date?, end_date?, tags? }" }
+      "rest": [{ "method": "POST", "path": "scheduler/edit", "body": "{ schedule_id: <visible schedule>, name?, weekdays?, timeslots?: [{ start, stop?, actions: [{ service: <same domain as entity>, entity_id: <allowed entity>, service_data?: <scalars> }], conditions?: [{ entity_id: <allowed entity>, attribute?, value, match_type }], condition_type?, track_conditions? }] (≤ 24), repeat_type?, start_date?, end_date?, tags? }" }]
+    },
+    "alarmo": {
+      "version": 1,
+      "status": "experimental",
+      "debugOnly": false,
+      "since": "SDK 0.2.0 / app 0.2.0 (22)",
+      "description": "Alarmo (nielsfaber/alarmo). A card sees the code settings and arm modes of the areas whose alarm_control_panel entity it can read (the manifest needs `sensitiveDomains: [\"alarm_control_panel\"]`); users, codes, sensors and automations stay hidden. Arming and disarming go through `alarmo.arm`/`alarmo.disarm` (listed in permissions.services); the typed code is passed to HA once and never stored or logged by the app.",
+      "consent": "Read the alarm's arm modes and code settings, and arm or disarm it with the code you type.",
+      "ws": [
+        { "type": "alarmo/config", "fields": "none (result: { code_arm_required, code_disarm_required, code_mode_change_required, code_format } only)" },
+        { "type": "alarmo/areas", "fields": "none (result: areas of allowed entities: { area_id, name, entity_id, modes: { <mode>: { enabled, exit_time, entry_time } } })" },
+        { "type": "alarmo/countdown", "fields": "{ entity_id: <allowed entity> }" },
+        { "type": "alarmo/ready_to_arm_modes", "fields": "{ entity_id: <allowed entity> }" }
+      ],
+      "events": [],
+      "rest": [],
+      "services": [
+        { "service": "alarmo.arm", "data": "{ entity_id: <allowed entity>, mode: away|home|night|custom|vacation, code?: string ≤ 32, skip_delay?: boolean, force?: boolean }" },
+        { "service": "alarmo.disarm", "data": "{ entity_id: <allowed entity>, code?: string ≤ 32 }" }
+      ]
+    },
+    "z2m_networkmap": {
+      "version": 1,
+      "status": "experimental",
+      "debugOnly": false,
+      "since": "SDK 0.2.0 / app 0.2.0 (22), not yet tried on a live install",
+      "description": "Zigbee2MQTT network map. The app publishes the networkmap request on `<base>/bridge/request/networkmap` and returns the matching `<base>/bridge/response/networkmap` payload (timeout 60 s); no other MQTT topic can be published or read. `<base>` is the card config's `base_topic` (default `zigbee2mqtt`, letters/digits/_/- only).",
+      "consent": "Ask Zigbee2MQTT for the Zigbee network map (devices, links and signal quality).",
+      "ws": [{ "type": "z2m_networkmap/get", "fields": "{ base_topic?: string, routes?: boolean } → { nodes, links } of the raw networkmap" }],
+      "events": [],
+      "rest": []
+    },
+    "xiaomi_map": {
+      "version": 1,
+      "status": "experimental",
+      "debugOnly": false,
+      "since": "SDK 0.2.0 / app 0.2.0 (22), not yet tried on a live install",
+      "description": "Vacuum maps of Xiaomi Cloud Map Extractor (camera) with xiaomi_miio / roborock vacuums. A card whose config names the map camera reads its calibration_points, rooms and the map size from the camera's attributes without being granted the camera itself (the map image is an `Image` of the camera, which needs `sensitiveDomains: [\"camera\"]`). Cleaning goes through the segment/zone/goto services listed below, on the card's readable vacuum, with numeric arguments only.",
+      "consent": "Read the vacuum map's calibration and rooms, and start room, zone or spot cleaning.",
+      "ws": [{ "type": "xiaomi_map/calibration", "fields": "{ entity_id: <camera named in config> } → { calibration_points, rooms?, image: { width, height } }" }],
+      "events": [],
+      "rest": [],
+      "services": [
+        { "service": "xiaomi_miio.vacuum_clean_segment", "data": "{ entity_id: <allowed vacuum>, segments: int[] ≤ 32 }" },
+        { "service": "xiaomi_miio.vacuum_clean_zone", "data": "{ entity_id: <allowed vacuum>, zone: [x1, y1, x2, y2][] ≤ 5, repeats: 1–3 }" },
+        { "service": "xiaomi_miio.vacuum_goto", "data": "{ entity_id: <allowed vacuum>, x_coord: int, y_coord: int }" },
+        { "service": "roborock.vacuum_clean_segment", "data": "{ entity_id: <allowed vacuum>, segments: int[] ≤ 32, repeats?: 1–3 }" }
+      ]
+    },
+    "dreame_map": {
+      "version": 1,
+      "status": "experimental",
+      "debugOnly": false,
+      "since": "SDK 0.2.0 / app 0.2.0 (22), not yet tried on a live install",
+      "description": "Vacuum maps of the Dreame integration (Tasshack/dreame-vacuum). A card reads the map camera's calibration_points and the vacuum's rooms (both attributes) as with xiaomi_map; cleaning goes through the segment/zone/goto services below on the card's readable vacuum, with numeric arguments only.",
+      "consent": "Read the vacuum map's calibration and rooms, and start room, zone or spot cleaning.",
+      "ws": [{ "type": "dreame_map/calibration", "fields": "{ entity_id: <camera named in config> } → { calibration_points, rooms?, image: { width, height } }" }],
+      "events": [],
+      "rest": [],
+      "services": [
+        { "service": "dreame_vacuum.vacuum_clean_segment", "data": "{ entity_id: <allowed vacuum>, segments: int[] ≤ 32, repeats?: 1–3, suction_level?: 0–3, water_volume?: 1–3 }" },
+        { "service": "dreame_vacuum.vacuum_clean_zone", "data": "{ entity_id: <allowed vacuum>, zone: [x1, y1, x2, y2][] ≤ 5, repeats?: 1–3 }" },
+        { "service": "dreame_vacuum.vacuum_goto", "data": "{ entity_id: <allowed vacuum>, x: int, y: int }" }
       ]
     }
   }

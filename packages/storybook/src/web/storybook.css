@@ -76,7 +76,7 @@ body {
 .hm-fg-warning { color: var(--warning); } .hm-fg-error { color: var(--error); }
 /* background tokens at 15 % like the app */
 .hm-bg { position: relative; isolation: isolate; }
-.hm-bg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0.15; z-index: -1; background: var(--bg); }
+.hm-bg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: var(--bg-opacity, 0.15); z-index: -1; background: var(--bg); }
 .hm-bg-primary { --bg: var(--primary); } .hm-bg-secondary { --bg: var(--secondary); } .hm-bg-accent { --bg: var(--accent); }
 .hm-bg-on { --bg: var(--on); } .hm-bg-off { --bg: var(--off); } .hm-bg-success { --bg: var(--success); }
 .hm-bg-warning { --bg: var(--warning); } .hm-bg-error { --bg: var(--error); }
@@ -106,3 +106,36 @@ body {
 .hm-error-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hm-error-text strong { font-size: 15px; font-weight: 500; }
 .hm-error-text span { font-size: 12px; color: var(--secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* 0.2 primitives: simple stand-ins for the app's native views (not pixel-exact) */
+.hm-zstack { display: grid; }
+.hm-zstack > * { grid-area: 1 / 1; }
+.hm-scroll { overflow: auto; }
+.hm-scroll-bare { scrollbar-width: none; }
+.hm-pressable, .hm-swipe { cursor: pointer; user-select: none; touch-action: none; }
+.hm-pressable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hm-slider { width: 100%; min-width: 120px; }
+.hm-slider-vertical { writing-mode: vertical-lr; direction: rtl; width: auto; min-width: 0; min-height: 120px; }
+.hm-slider-track { appearance: none; height: 8px; border-radius: 999px; }
+.hm-slider-colorTemperature { background: linear-gradient(to right, #a6c8ff, #fff, #ffb15c); }
+.hm-slider-hue { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.hm-slider-brightness { background: linear-gradient(to right, #222, #ffcc00); }
+.hm-segmented { display: inline-flex; background: var(--toggle-off); border-radius: 9px; padding: 2px; }
+.hm-segment { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--primary); padding: 4px 10px; border-radius: 7px; }
+.hm-segment[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.hm-picker, .hm-input { font: inherit; color: var(--primary); background: var(--toggle-off); border: 0; border-radius: 8px; padding: 6px 8px; }
+.hm-progress { position: relative; display: block; align-self: stretch; height: 6px; border-radius: 999px; overflow: hidden; }
+.hm-progress-seg { position: absolute; top: 0; bottom: 0; opacity: 0.35; }
+.hm-progress-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.hm-progress-ring { display: block; width: 64px; height: 64px; }
+.hm-progress-ring svg, .hm-path svg, .hm-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hm-path { display: block; width: 100%; }
+.hm-chart { display: block; align-self: stretch; height: 120px; }
+.hm-image {
+  display: flex; align-items: center; justify-content: center; align-self: stretch; min-height: 80px; border-radius: 8px;
+  background: var(--toggle-off); color: var(--secondary); font-size: 12px;
+}
+.hm-modal-closed { display: none; }
+.hm-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+.hm-modal-sheet { background: var(--card); width: min(100%, 600px); max-height: 80%; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px; gap: 8px; }
+.hm-modal-head { display: flex; justify-content: space-between; align-items: center; align-self: stretch; }
+.hm-childcard { align-self: stretch; border: 1px dashed var(--line); border-radius: 12px; padding: 12px; color: var(--secondary); font-size: 13px; }

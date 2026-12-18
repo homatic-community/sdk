@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { toHomaticError, type HomaticError, type JSONValue } from "./bridge.ts";
+import { toHomaticError, type HomaticError, type JSONValue, type RequestKind } from "./bridge.ts";
 import { useRoot } from "./context.ts";
 import type { HassEntity, Locale, Theme } from "./store.ts";
 
@@ -90,28 +90,33 @@ export interface RequestState<T> {
   refresh(): void;
 }
 
+/** One request of `kind`, re-sent when `payload` changes, on `refresh()`, and after a reconnect. */
+function useHostRequest<T>(kind: RequestKind, payload: Record<string, JSONValue> | null): RequestState<T> {
+  const { bridge, rootId, store } = useRoot();
+  const epoch = useSyncExternalStore(store.subscribe, () => store.epoch);
+  const key = payload ? JSON.stringify(payload) : "";
+  const [tick, setTick] = useState(0);
+  const [state, setState] = useState<{ data?: T; error?: HomaticError; loading: boolean }>({ loading: !!payload });
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    setState((s) => ({ ...s, loading: true }));
+    bridge.request(rootId, kind, JSON.parse(key)).then(
+      (data) => { if (live) setState({ data: data as T, loading: false }); },
+      (e) => { if (live) setState({ error: toHomaticError(e), loading: false }); },
+    );
+    return () => { live = false; };
+  }, [bridge, rootId, kind, key, epoch, tick]);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  return { data: state.data, error: state.error, loading: state.loading, refresh };
+}
+
 /**
  * Sends a WebSocket message through an integration profile (see permissions.md → Integrations) and keeps the
  * result. Re-sent when `message` changes, on `refresh()`, and after a reconnect.
  */
 export function useRequest<T = JSONValue>(profile: string, message: Record<string, JSONValue> | null): RequestState<T> {
-  const { bridge, rootId, store } = useRoot();
-  const epoch = useSyncExternalStore(store.subscribe, () => store.epoch);
-  const key = message ? JSON.stringify(message) : "";
-  const [tick, setTick] = useState(0);
-  const [state, setState] = useState<{ data?: T; error?: HomaticError; loading: boolean }>({ loading: !!message });
-  useEffect(() => {
-    if (!key) return;
-    let live = true;
-    setState((s) => ({ ...s, loading: true }));
-    bridge.request(rootId, "ws", { profile, message: JSON.parse(key) }).then(
-      (data) => { if (live) setState({ data: data as T, loading: false }); },
-      (e) => { if (live) setState({ error: toHomaticError(e), loading: false }); },
-    );
-    return () => { live = false; };
-  }, [bridge, rootId, profile, key, epoch, tick]);
-  const refresh = useCallback(() => setTick((t) => t + 1), []);
-  return { data: state.data, error: state.error, loading: state.loading, refresh };
+  return useHostRequest<T>("ws", message ? { profile, message } : null);
 }
 
 /**
@@ -159,4 +164,381 @@ export function useApi(profile: string): IntegrationApi {
       }
     },
   }), [bridge, rootId, profile]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Data hooks (SDK 0.2). Times on the wire are epoch milliseconds, except forecast `datetime` and calendar
+// `start`/`end`, which keep Home Assistant's strings (all-day dates have no instant).
+
+/** A time window: the last `hours` (rolling, ends at the host's "now"), or `start`…`end` (`end` defaults to now). */
+export interface TimeWindow {
+  hours?: number;
+  start?: number | string | Date;
+  end?: number | string | Date;
+}
+
+const ms = (t: number | string | Date) => typeof t === "number" ? t : typeof t === "string" ? Date.parse(t) : t.getTime();
+
+function windowPayload(w: TimeWindow, defaultHours: number): Record<string, JSONValue> {
+  if (w.start !== undefined) {
+    const p: Record<string, JSONValue> = { start: ms(w.start) };
+    if (w.end !== undefined) p.end = ms(w.end);
+    return p;
+  }
+  return { hours: w.hours ?? defaultHours };
+}
+
+const idList = (ids: string | readonly string[] | undefined | null) =>
+  (typeof ids === "string" ? [ids] : [...(ids ?? [])]).filter((x) => typeof x === "string" && x.length > 0);
+
+/** One recorded state. `v` is the numeric value (of `attribute` when one was asked for, else of the state). */
+export interface HistoryPoint {
+  /** Epoch ms of the change. */
+  t: number;
+  /** The state string. */
+  s: string;
+  v?: number;
+  /** The raw value of the requested `attribute`. */
+  a?: JSONValue;
+}
+
+export interface HistoryOptions extends TimeWindow {
+  /** Track this attribute instead of the state (e.g. `current_temperature`). */
+  attribute?: string;
+  /** Downsample to at most this many points per entity (host side; default 200, max `LIMITS.maxHistoryPoints`). */
+  maxPoints?: number;
+}
+
+function pointOf(e: HassEntity, attribute: string | undefined, now: number): HistoryPoint {
+  const t = Date.parse(e.last_updated || e.last_changed) || now;
+  const raw = attribute ? e.attributes[attribute] : e.state;
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+  const p: HistoryPoint = { t, s: e.state };
+  if (Number.isFinite(n)) p.v = n;
+  if (attribute) p.a = raw ?? null;
+  return p;
+}
+
+/**
+ * Recorded history of readable entities (needs `permissions.history`). The host downsamples to `maxPoints`.
+ * A window without `end` stays live: later state changes of the entities are appended (and, with `hours`,
+ * points older than the window dropped). Rejects with `EDENIED` (no permission, unreadable entity), `ELIMIT`
+ * (window over 31 days, too many entities).
+ */
+export function useHistory(ids: string | readonly string[] | undefined | null, opts: HistoryOptions = {}): RequestState<Record<string, HistoryPoint[]>> {
+  const { store } = useRoot();
+  const list = idList(ids);
+  const listKey = list.join(",");
+  const payload: Record<string, JSONValue> | null = list.length ? { entity_ids: list, ...windowPayload(opts, 24) } : null;
+  if (payload && opts.attribute) payload.attribute = opts.attribute;
+  if (payload) payload.maxPoints = opts.maxPoints ?? 200;
+  const req = useHostRequest<Record<string, HistoryPoint[]>>("history", payload);
+  const live = opts.end === undefined;
+  const [extra, setExtra] = useState<{ base: unknown; points: Record<string, HistoryPoint[]> }>({ base: undefined, points: {} });
+  useEffect(() => {
+    if (!live || !listKey) return;
+    const ids = listKey.split(",");
+    let prev = ids.map((id) => store.entities[id]);
+    return store.subscribe(() => {
+      const next = ids.map((id) => store.entities[id]);
+      const add: [string, HistoryPoint][] = [];
+      next.forEach((e, i) => { if (e && e !== prev[i]) add.push([ids[i], pointOf(e, opts.attribute, store.clock())]); });
+      prev = next;
+      if (!add.length) return;
+      setExtra((x) => {
+        const points = { ...x.points };
+        for (const [id, p] of add) points[id] = [...(points[id] ?? []), p].slice(-500);
+        return { base: x.base, points };
+      });
+    });
+  }, [store, listKey, live, opts.attribute]);
+  const hours = opts.start === undefined ? (opts.hours ?? 24) : undefined;
+  const data = useMemo(() => {
+    if (!req.data) return req.data;
+    const added = extra.base === req.data ? extra.points : {};
+    const cutoff = hours !== undefined ? store.clock() - hours * 3600_000 : -Infinity;
+    const out: Record<string, HistoryPoint[]> = {};
+    for (const [id, pts] of Object.entries(req.data)) {
+      const merged = [...pts];
+      for (const p of added[id] ?? []) {
+        const last = merged[merged.length - 1];
+        if (last && last.s === p.s && last.v === p.v && last.a === p.a) continue;
+        merged.push(last && p.t < last.t ? { ...p, t: last.t } : p);
+      }
+      // Keep the last point before the cutoff: it is the state at the window's start.
+      const first = merged.findIndex((p) => p.t >= cutoff);
+      out[id] = first > 0 ? merged.slice(first - 1) : first < 0 ? merged.slice(-1) : merged;
+    }
+    return out;
+  }, [req.data, extra, hours, store]);
+  // New base data: earlier live points are already in it.
+  useEffect(() => { setExtra({ base: req.data, points: {} }); }, [req.data]);
+  return { ...req, data };
+}
+
+export type StatisticsPeriod = "5minute" | "hour" | "day" | "week" | "month";
+export type StatisticsType = "mean" | "min" | "max" | "sum" | "state" | "change";
+
+/** One long-term statistics bucket (`start`/`end` epoch ms). Measurements have mean/min/max, counters sum/state/change. */
+export interface StatisticsRow {
+  start: number;
+  end: number;
+  mean?: number;
+  min?: number;
+  max?: number;
+  sum?: number;
+  state?: number;
+  change?: number;
+}
+
+export interface StatisticsOptions extends TimeWindow {
+  period?: StatisticsPeriod;
+  types?: StatisticsType[];
+}
+
+/**
+ * Long-term statistics (the energy dashboard's data) of readable entities, needs `permissions.history`.
+ * Default: hourly buckets of the last 24 hours. Rejects with `EDENIED`, `EINVALID` (unknown period/type),
+ * `ELIMIT` (window over 31 days or more than `LIMITS.maxStatisticsRows` buckets).
+ */
+export function useStatistics(ids: string | readonly string[] | undefined | null, opts: StatisticsOptions = {}): RequestState<Record<string, StatisticsRow[]>> {
+  const list = idList(ids);
+  const payload: Record<string, JSONValue> | null = list.length ? { statistic_ids: list, period: opts.period ?? "hour", ...windowPayload(opts, 24) } : null;
+  if (payload && opts.types) payload.types = opts.types;
+  return useHostRequest("statistics", payload);
+}
+
+/** Who or what caused a logbook entry. People are never named. */
+export interface LogbookCause {
+  kind: "user" | "automation" | "script" | "service";
+  /** The automation's or script's name. */
+  name?: string;
+}
+
+export interface LogbookEntry {
+  /** Epoch ms. */
+  when: number;
+  entity_id: string;
+  state: string;
+  cause?: LogbookCause;
+}
+
+/**
+ * Logbook entries (state changes) of readable entities, oldest first; needs `permissions.history`.
+ * Default window: the last 24 hours. Rejects with `EDENIED`, `ELIMIT`.
+ */
+export function useLogbook(ids: string | readonly string[] | undefined | null, opts: TimeWindow = {}): RequestState<LogbookEntry[]> {
+  const list = idList(ids);
+  return useHostRequest("logbook", list.length ? { entity_ids: list, ...windowPayload(opts, 24) } : null);
+}
+
+export type ForecastType = "daily" | "hourly" | "twice_daily";
+
+/** One forecast entry, as Home Assistant's `weather/subscribe_forecast` sends it. */
+export interface ForecastItem {
+  /** ISO 8601 start of the entry. */
+  datetime: string;
+  condition?: string;
+  temperature?: number;
+  templow?: number;
+  precipitation?: number;
+  precipitation_probability?: number;
+  humidity?: number;
+  wind_speed?: number;
+  wind_bearing?: number;
+  cloud_coverage?: number;
+  uv_index?: number;
+  /** `twice_daily` only. */
+  is_daytime?: boolean;
+}
+
+export interface ForecastState {
+  forecast: ForecastItem[] | undefined;
+  error: HomaticError | undefined;
+  loading: boolean;
+}
+
+/**
+ * Live forecast of a readable `weather` entity. Updates arrive when HA has new data; the app re-subscribes after a
+ * reconnect. `error`: `EDENIED` (unreadable entity), `EINVALID` (not a weather entity or unsupported `type`).
+ */
+export function useForecast(entityId: string | undefined | null, type: ForecastType = "daily"): ForecastState {
+  const { bridge, rootId, store } = useRoot();
+  const id = typeof entityId === "string" ? entityId : "";
+  const [state, setState] = useState<{ key: string; forecast?: ForecastItem[]; error?: HomaticError }>({ key: "" });
+  const key = id ? `${id}|${type}` : "";
+  useEffect(() => {
+    if (!key) return;
+    let sub: number | undefined;
+    let live = true;
+    bridge.request(rootId, "forecast", { entity_id: id, type }).then((r) => {
+      const sid = (r as { subscription?: number })?.subscription;
+      if (typeof sid !== "number") return;
+      if (!live) { void bridge.request(rootId, "unsubscribe", { subscription: sid }).catch(() => {}); return; }
+      sub = sid;
+      store.onEvent(sid, (d) => { if (live) setState({ key, forecast: Array.isArray(d) ? d as unknown as ForecastItem[] : [] }); });
+    }, (e) => { if (live) setState({ key, error: toHomaticError(e) }); });
+    return () => {
+      live = false;
+      if (sub !== undefined) {
+        store.offEvent(sub);
+        void bridge.request(rootId, "unsubscribe", { subscription: sub }).catch(() => {});
+      }
+    };
+  }, [bridge, rootId, store, key]);
+  const current = state.key === key ? state : { forecast: undefined, error: undefined };
+  return { forecast: current.forecast, error: current.error, loading: !!key && !current.forecast && !current.error };
+}
+
+/** One calendar event. Timed events have ISO 8601 date-times, all-day events `YYYY-MM-DD` dates (end exclusive). */
+export interface CalendarEvent {
+  calendar: string;
+  summary: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  location?: string;
+  description?: string;
+}
+
+export interface CalendarOptions {
+  /** Days from the start of today (default 7). */
+  days?: number;
+  start?: number | string | Date;
+  end?: number | string | Date;
+}
+
+/**
+ * Events of readable calendars, sorted by start. `calendar` is a sensitive domain: the manifest must list it in
+ * `entities.sensitiveDomains`. Rejects with `EDENIED`, `ELIMIT` (window over 62 days).
+ */
+export function useCalendarEvents(ids: string | readonly string[] | undefined | null, opts: CalendarOptions = {}): RequestState<CalendarEvent[]> {
+  const list = idList(ids);
+  let payload: Record<string, JSONValue> | null = null;
+  if (list.length) {
+    payload = { entity_ids: list };
+    if (opts.start !== undefined) { payload.start = ms(opts.start); if (opts.end !== undefined) payload.end = ms(opts.end); }
+    else payload.days = opts.days ?? 7;
+  }
+  return useHostRequest("calendar", payload);
+}
+
+/**
+ * A Lovelace action config (`tap_action`, `hold_action`…), usually straight from the card's config.
+ * `toggle`, `more-info` act on `entity` (else the entity passed to `run`).
+ */
+export interface ActionConfig {
+  action: "none" | "toggle" | "more-info" | "navigate" | "perform-action" | "call-service" | "url" | (string & {});
+  entity?: string;
+  navigation_path?: string;
+  perform_action?: string;
+  service?: string;
+  data?: Record<string, JSONValue>;
+  service_data?: Record<string, JSONValue>;
+  target?: JSONValue;
+  url_path?: string;
+  confirmation?: boolean | { text?: string };
+  [k: string]: JSONValue | undefined;
+}
+
+export type RunAction = (action: ActionConfig | Record<string, JSONValue> | undefined | null, entityId?: string) => Promise<void>;
+
+/**
+ * Returns `run(action, entity?)`, which performs a Lovelace action the way the app's own cards do: `toggle`
+ * (readable entity, `<domain>.toggle` or `homeassistant.toggle` allowed), `perform-action`/`call-service` (same
+ * rules as `useService`), `more-info` (the app's sheet, readable entity), `navigate` (an app path). `url` and
+ * unknown actions reject with `EDENIED`/`EINVALID`; `none` and a missing config do nothing.
+ */
+export function useAction(): RunAction {
+  const { bridge, rootId } = useRoot();
+  return useCallback(async (action, entityId) => {
+    if (!action || action.action === "none") return;
+    const payload: Record<string, JSONValue> = { action: JSON.parse(JSON.stringify(action)) as JSONValue };
+    if (entityId) payload.entity_id = entityId;
+    try {
+      await bridge.request(rootId, "action", payload);
+    } catch (e) {
+      throw toHomaticError(e);
+    }
+  }, [bridge, rootId]);
+}
+
+export interface Area {
+  area_id: string;
+  name: string;
+  floor_id: string | null;
+  icon: string | null;
+  /** The card's readable entities in this area. */
+  entities: string[];
+}
+
+export interface Floor {
+  floor_id: string;
+  name: string;
+  level: number | null;
+  icon: string | null;
+}
+
+export interface AreasData { areas: Area[]; floors: Floor[] }
+
+/** Areas and floors holding at least one of the card's readable entities (others stay hidden). */
+export function useAreas(): RequestState<AreasData> {
+  return useHostRequest("areas", {});
+}
+
+export interface EntityFilter {
+  domain?: string | readonly string[];
+  /** `area_id`; loads the areas (`useAreas`) once. */
+  area?: string;
+  deviceClass?: string | readonly string[];
+}
+
+/**
+ * The card's readable entities matching `filter`, sorted by entity id. Only filters what the card may already
+ * see; to see every entity of a kind, the manifest asks for `entities.domains`.
+ */
+export function useEntities(filter: EntityFilter = {}): HassEntity[] {
+  const { store } = useRoot();
+  const entities = useSyncExternalStore(store.subscribe, () => store.entities);
+  const areas = useHostRequest<AreasData>("areas", filter.area ? {} : null);
+  const domains = filter.domain === undefined ? undefined : idList(filter.domain);
+  const classes = filter.deviceClass === undefined ? undefined : idList(filter.deviceClass);
+  const key = `${domains?.join(",") ?? "*"}|${classes?.join(",") ?? "*"}|${filter.area ?? "*"}`;
+  return useMemo(() => {
+    const inArea = filter.area ? new Set(areas.data?.areas.find((a) => a.area_id === filter.area)?.entities ?? []) : undefined;
+    return Object.values(entities)
+      .filter((e) => {
+        if (domains && !domains.includes(e.entity_id.split(".")[0])) return false;
+        if (classes && !classes.includes(String(e.attributes.device_class ?? ""))) return false;
+        if (inArea && !inArea.has(e.entity_id)) return false;
+        return true;
+      })
+      .sort((a, b) => a.entity_id < b.entity_id ? -1 : a.entity_id > b.entity_id ? 1 : 0);
+  }, [entities, key, areas.data]);
+}
+
+/**
+ * The current time (epoch ms), updated every `intervalMs` (at least 1000, default 60 000), aligned to whole
+ * intervals so a minute clock flips on the minute.
+ */
+export function useNow(intervalMs = 60_000): number {
+  const { store } = useRoot();
+  const step = Math.max(1000, Number.isFinite(intervalMs) ? intervalMs : 60_000);
+  const [now, setNow] = useState(() => store.clock());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const t = store.clock();
+      timer = setTimeout(() => { setNow(store.clock()); schedule(); }, step - (t % step) || step);
+    };
+    setNow(store.clock());
+    schedule();
+    // A host (or test) clock jump shows at once.
+    const off = store.subscribe(() => {
+      const t = store.clock();
+      setNow((n) => Math.floor(t / step) !== Math.floor(n / step) ? t : n);
+    });
+    return () => { clearTimeout(timer); off(); };
+  }, [store, step]);
+  return now;
 }

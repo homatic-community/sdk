@@ -4,6 +4,46 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.0
+
+Protocol 1 (unchanged; every addition is new primitives, props, request kinds and manifest fields). Plugins need
+`"sdk": "^0.2.0"` to use them; an app with the 0.2 runtime is the native round that follows.
+
+**Breaking**
+- `calendar` is a sensitive domain: reading `calendar.*` entities (and `useCalendarEvents`) needs
+  `entities.sensitiveDomains: ["calendar"]`.
+
+**Added**
+- Prop kinds `color` (theme token or `#rrggbb[aa]`) and `data` (structured JSON with its own shape and byte limit).
+  Common style: `background`/`color` take any colour; new `backgroundOpacity`, `borderColor`, `borderWidth`,
+  `width`, `height`, `fillWidth`, `fillHeight`. `Text`: `size`, `monospacedDigit`, `alignment`. `Icon` takes
+  non-`mdi:` icon sets (the app draws a fallback for unknown ones).
+- Primitives `ZStack`, `ScrollView`, `Pressable`, `Swipe`, `Slider`, `Picker`, `DatePicker`, `TextField`,
+  `Progress`, `Path`, `Chart`, `Image`, `Modal`, `ChildCard`; no planned primitives are left. See
+  [docs/primitives.md](docs/primitives.md). Deviations from the original plan: `Swipe` also has `onPress`,
+  `TextField` also has `onChange`, and `Chart`'s `onSelect` gets `{ series, index }`.
+- Shape helpers (plain JS, no protocol change): `arcPath`, `ringSegments`, `polylinePath`, `sankeyLayout`,
+  `forceLayout`.
+- Hooks `useHistory`, `useStatistics`, `useLogbook`, `useForecast`, `useCalendarEvents`, `useAction`, `useEntities`,
+  `useAreas`, `useNow`, with request kinds `history`, `statistics`, `logbook`, `forecast`, `calendar`, `action`,
+  `areas`. See [docs/hooks.md](docs/hooks.md).
+- Manifest: `permissions.history`, `entities.domains` (whole-domain grants, never sensitive ones), `rowTypes`
+  (entity rows) and `featureTypes` (tile-card features).
+- Limits for the new hooks and primitives (history window and points, statistics rows, logbook and calendar
+  entries, chart points/series and `maxChartBytes` = 96 KB, path bytes, picker options, image bytes, `useNow`
+  interval).
+- Integration profiles `alarmo`, `z2m_networkmap`, `xiaomi_map`, `dreame_map` (version 1,
+  pending in the app). Profiles can now constrain service calls (`services` in `schemas/profiles.json`, shown in
+  [docs/permissions.md](docs/permissions.md)). No `better_thermostat` profile: its climate attributes and the normal
+  climate services are enough. No `music_assistant` profile: the app supports Music Assistant natively.
+- `@homatic/testing`: fixtures `history`, `statistics`, `logbook`, `forecasts`, `calendars`, `areas`, `floors`,
+  `now`, `childCards` (records or generator functions); interactions `slide`, `pick`, `type`, `longPress`,
+  `doubleTap`, `tapAt`, `swipe`, `select`, `dismiss`, `advance`, `childCard`, and the `actions` log; `mock` entity
+  builders and deterministic data generators shared with the app's demo mode. The mock now enforces readable
+  entities, sensitive domains, `entities.domains`, `permissions.history`, the `useAction` rules and that a `Modal`
+  opens only after a user interaction. See [docs/testing.md](docs/testing.md).
+- Storybook draws every new primitive (simplified DOM/SVG).
+
 ## 0.1.4
 
 Protocol 1.

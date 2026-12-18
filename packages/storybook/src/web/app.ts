@@ -4,7 +4,20 @@
 // the host to do. No inline scripts or styles: it runs under the catalog's CSP (Trusted Types included).
 import type { ComponentType } from "react";
 import { render, type RenderOptions, type Rendered, type Story, type TreeNode } from "@homatic/testing";
-import { renderTree, type IconPaths } from "./dom.ts";
+import { renderTree, type IconPaths, type SwipeDirection } from "./dom.ts";
+
+/** The `Rendered` interactions for the 0.2 primitives (added to @homatic/testing alongside `press`/`toggle`). */
+interface Interactions {
+  longPress(n: TreeNode): Promise<void>;
+  doubleTap(n: TreeNode): Promise<void>;
+  tapAt(n: TreeNode, x: number, y: number): Promise<void>;
+  swipe(n: TreeNode, direction: SwipeDirection): Promise<void>;
+  slide(n: TreeNode, value: number): Promise<void>;
+  pick(n: TreeNode, value: string): Promise<void>;
+  type(n: TreeNode, text: string, opts?: { submit?: boolean }): Promise<void>;
+  select(n: TreeNode, point: { series: number; index: number }): Promise<void>;
+  dismiss(n: TreeNode): Promise<void>;
+}
 
 export interface StorybookPlugin {
   id: string;
@@ -177,9 +190,25 @@ export function start(plugins: StorybookPlugin[], icons: IconPaths) {
       card.replaceChildren(row);
     } else {
       const act = (f: () => Promise<void>) => f().catch((e) => { showToast(`Error toast: ${(e as { code?: string })?.code ?? String(e)}`); }).finally(() => drawLog(r));
+      const rx = r as Rendered & Partial<Interactions>;
+      // Each interaction runs only if this @homatic/testing has it.
+      const run = <K extends keyof Interactions>(k: K, ...args: Parameters<Interactions[K]>) =>
+        act(() => {
+          const f = rx[k] as ((...a: Parameters<Interactions[K]>) => Promise<void>) | undefined;
+          return f ? f.apply(rx, args) : Promise.reject(new Error(`${k} needs a newer @homatic/testing`));
+        });
       card.replaceChildren(renderTree(r, icons, {
         press: (n: TreeNode) => act(() => r.press(n)),
         toggle: (n: TreeNode, v: boolean) => act(() => r.toggle(n, v)),
+        longPress: (n) => run("longPress", n),
+        doubleTap: (n) => run("doubleTap", n),
+        tapAt: (n, x, y) => run("tapAt", n, x, y),
+        swipe: (n, d) => run("swipe", n, d),
+        slide: (n, v) => run("slide", n, v),
+        pick: (n, v) => run("pick", n, v),
+        type: (n, v, submit) => run("type", n, v, { submit }),
+        select: (n, series, index) => run("select", n, { series, index }),
+        dismiss: (n) => run("dismiss", n),
       }));
     }
     drawLog(r);

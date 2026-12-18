@@ -2,11 +2,29 @@
 // The node tree → DOM, drawn like the app's PluginNodeView: same layout defaults, type styles and colour tokens.
 // Built with createElement/textContent and CSSOM only (no innerHTML, no style attributes), so it runs under the
 // catalog's CSP with Trusted Types.
+import { arcPath, polylinePath, type Point } from "@homatic/sdk";
 import type { Rendered, TreeNode } from "@homatic/testing";
 
+export type SwipeDirection = "up" | "down" | "left" | "right";
+
+/** What the DOM can do back to the card; each mirrors one `Rendered` interaction of @homatic/testing. */
 export interface Interact {
   press(n: TreeNode): void;
   toggle(n: TreeNode, value: boolean): void;
+  longPress(n: TreeNode): void;
+  doubleTap(n: TreeNode): void;
+  tapAt(n: TreeNode, x: number, y: number): void;
+  swipe(n: TreeNode, direction: SwipeDirection): void;
+  /** Slider release: `onChange` then `onEnd` with `value`. */
+  slide(n: TreeNode, value: number): void;
+  /** Picker / DatePicker `onChange`. */
+  pick(n: TreeNode, value: string): void;
+  /** TextField `onChange`, then `onSubmit` when `submit`. */
+  type(n: TreeNode, value: string, submit: boolean): void;
+  /** Chart `onSelect`. */
+  select(n: TreeNode, series: number, index: number): void;
+  /** Modal `onDismiss`. */
+  dismiss(n: TreeNode): void;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -31,6 +49,31 @@ function el(tag: string, cls: string): HTMLElement {
 
 const num = (n: TreeNode, k: string) => (typeof n.props[k] === "number" ? (n.props[k] as number) : undefined);
 const str = (n: TreeNode, k: string) => (typeof n.props[k] === "string" ? (n.props[k] as string) : undefined);
+const has = (n: TreeNode, k: string) => n.props[k] !== undefined;
+const arr = <T,>(n: TreeNode, k: string) => (Array.isArray(n.props[k]) ? (n.props[k] as unknown as T[]) : undefined);
+const TOKENS = new Set(["primary", "secondary", "accent", "on", "off", "success", "warning", "error"]);
+/** A colour prop value → CSS (tokens are the theme's custom properties). */
+function css(v: string | undefined, fallback = "currentColor"): string {
+  if (!v) return fallback;
+  if (v === "none") return "none";
+  return TOKENS.has(v) ? `var(--${v})` : /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v) ? v : fallback;
+}
+/** Foreground: tokens via their class, hex inline. */
+function fg(e: Element, v: string | undefined) {
+  if (v && !TOKENS.has(v)) { (e as HTMLElement).style.color = css(v); return; }
+  e.classList.add(`hm-fg-${v ?? "primary"}`);
+}
+function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[K] {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+const PALETTE = ["accent", "success", "warning", "error", "on", "secondary", "primary", "off"];
+const ALIGN9: Record<string, [string, string]> = {
+  topLeading: ["start", "start"], top: ["start", "center"], topTrailing: ["start", "end"],
+  leading: ["center", "start"], center: ["center", "center"], trailing: ["center", "end"],
+  bottomLeading: ["end", "start"], bottom: ["end", "center"], bottomTrailing: ["end", "end"],
+};
 const label = (n: TreeNode) => n.children.map((c) => String(c.props.value ?? "")).join("");
 
 /**
@@ -38,6 +81,7 @@ const label = (n: TreeNode) => n.children.map((c) => String(c.props.value ?? "")
  * does, and so does any stack holding such a child (an HStack with a Spacer widens every VStack around it).
  */
 function greedy(n: TreeNode, axis: "HStack" | "VStack"): boolean {
+  if (axis === "HStack" ? n.props.fillWidth === true : n.props.fillHeight === true) return true;
   if (n.type !== "HStack" && n.type !== "VStack") return false;
   return n.children.some((c) => (c.type === "Spacer" && n.type === axis) || greedy(c, axis));
 }
@@ -64,14 +108,20 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       e = el("span", `hm-text hm-text-${str(n, "style") ?? "body"}`);
       const w = str(n, "weight");
       if (w) e.classList.add(`hm-weight-${w}`);
-      e.classList.add(`hm-fg-${str(n, "color") ?? "primary"}`);
+      fg(e, str(n, "color"));
+      const size = num(n, "size");
+      if (size) e.style.fontSize = `${size}px`;
+      if (n.props.monospacedDigit === true) e.style.fontVariantNumeric = "tabular-nums";
+      const ta = str(n, "alignment");
+      if (ta) e.style.textAlign = ({ leading: "start", center: "center", trailing: "end" } as Record<string, string>)[ta] ?? "start";
       const lines = num(n, "lineLimit");
       if (lines) { e.classList.add("hm-clamp"); e.style.setProperty("-webkit-line-clamp", String(lines)); }
       e.textContent = label(n);
       break;
     }
     case "Icon": {
-      e = el("span", `hm-icon hm-fg-${str(n, "color") ?? "primary"}`);
+      e = el("span", "hm-icon");
+      fg(e, str(n, "color"));
       const size = num(n, "size") ?? 17;
       e.style.width = e.style.height = `${size}px`;
       const name = str(n, "name") ?? "";
@@ -115,6 +165,251 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       if (parent === "HStack") e.style.minWidth = `${min}px`; else e.style.minHeight = `${min}px`;
       return e;
     }
+    case "ZStack": {
+      e = el("div", "hm-zstack");
+      const [v, hz] = ALIGN9[str(n, "align") ?? "center"] ?? ["center", "center"];
+      e.style.alignItems = v; e.style.justifyItems = hz;
+      for (const c of n.children) e.append(node(c, "ZStack", icons, interact));
+      break;
+    }
+    case "ScrollView": {
+      const horizontal = str(n, "axis") === "horizontal";
+      e = el("div", horizontal ? "hm-scroll hm-hstack" : "hm-scroll hm-vstack");
+      e.style.gap = `${num(n, "spacing") ?? DEFAULT_SPACING}px`;
+      const mh = num(n, "maxHeight");
+      if (mh !== undefined) e.style.maxHeight = `${mh}px`;
+      if (n.props.showsIndicators === false) e.classList.add("hm-scroll-bare");
+      e.style.alignSelf = "stretch";
+      for (const c of n.children) e.append(node(c, horizontal ? "HStack" : "VStack", icons, interact));
+      break;
+    }
+    case "Pressable": {
+      e = el("div", "hm-pressable hm-vstack");
+      e.setAttribute("role", "button");
+      const off = n.props.disabled === true || !interact;
+      if (!off) e.tabIndex = 0;
+      e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      for (const c of n.children) e.append(node(c, "VStack", icons, interact));
+      if (!off && interact) {
+        let timer: ReturnType<typeof setTimeout> | undefined, long = false, clicks = 0;
+        e.addEventListener("pointerdown", () => {
+          long = false;
+          if (has(n, "onLongPress")) timer = setTimeout(() => { long = true; interact.longPress(n); }, 500);
+        });
+        const cancel = () => clearTimeout(timer);
+        e.addEventListener("pointerup", cancel);
+        e.addEventListener("pointerleave", cancel);
+        e.addEventListener("click", (ev) => {
+          if (long) return;
+          const box = e.getBoundingClientRect();
+          const tap = () => {
+            if (has(n, "onTapLocation") && box.width && box.height) {
+              interact.tapAt(n, Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width)), Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height)));
+            }
+            if (has(n, "onPress")) interact.press(n);
+          };
+          if (!has(n, "onDoubleTap")) { tap(); return; }
+          // Like the host: a single tap waits for a possible second one.
+          if (++clicks === 2) { clicks = 0; interact.doubleTap(n); return; }
+          setTimeout(() => { if (clicks === 1) tap(); clicks = 0; }, 250);
+        });
+      }
+      break;
+    }
+    case "Swipe": {
+      e = el("div", "hm-swipe hm-vstack");
+      e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      for (const c of n.children) e.append(node(c, "VStack", icons, interact));
+      if (n.props.disabled !== true && interact) {
+        let start: [number, number] | undefined;
+        e.addEventListener("pointerdown", (ev) => { start = [ev.clientX, ev.clientY]; });
+        e.addEventListener("pointerup", (ev) => {
+          if (!start) return;
+          const dx = ev.clientX - start[0], dy = ev.clientY - start[1];
+          start = undefined;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { if (has(n, "onPress")) interact.press(n); return; }
+          interact.swipe(n, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+        });
+      }
+      break;
+    }
+    case "Slider": {
+      const s = document.createElement("input");
+      s.type = "range";
+      s.className = "hm-slider";
+      const min = num(n, "min") ?? 0, max = num(n, "max") ?? 1, step = num(n, "step") ?? 0;
+      s.min = String(min); s.max = String(max); s.step = step > 0 ? String(step) : "any";
+      s.value = String(num(n, "value") ?? min);
+      s.disabled = n.props.disabled === true || !interact;
+      s.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      if (str(n, "orientation") === "vertical") s.classList.add("hm-slider-vertical");
+      s.style.accentColor = css(str(n, "color"), "var(--accent)");
+      const track = str(n, "trackStyle");
+      const grad = arr<string>(n, "gradient");
+      if (track === "gradient" && grad?.length) { s.classList.add("hm-slider-track"); s.style.background = `linear-gradient(to right, ${grad.map((c) => css(c)).join(", ")})`; }
+      else if (track && track !== "plain") s.classList.add("hm-slider-track", `hm-slider-${track}`);
+      const t = num(n, "thickness");
+      if (t) s.style.height = `${t}px`;
+      s.addEventListener("change", () => interact?.slide(n, Number(s.value)));
+      e = s;
+      break;
+    }
+    case "Picker": {
+      const options = arr<{ value: string; label: string }>(n, "options") ?? [];
+      const value = str(n, "value");
+      const off = n.props.disabled === true || !interact;
+      if (str(n, "style") === "segmented") {
+        e = el("div", "hm-segmented");
+        e.setAttribute("role", "radiogroup");
+        for (const o of options) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "hm-segment";
+          b.textContent = o.label;
+          b.disabled = off;
+          b.setAttribute("aria-pressed", String(o.value === value));
+          b.addEventListener("click", () => interact?.pick(n, o.value));
+          e.append(b);
+        }
+      } else {
+        const sel = document.createElement("select");
+        sel.className = "hm-picker";
+        if (str(n, "style") === "wheel") sel.size = Math.min(5, Math.max(2, options.length));
+        for (const o of options) {
+          const opt = document.createElement("option");
+          opt.value = o.value; opt.textContent = o.label; opt.selected = o.value === value;
+          sel.append(opt);
+        }
+        sel.disabled = off;
+        sel.addEventListener("change", () => interact?.pick(n, sel.value));
+        e = sel;
+      }
+      e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      break;
+    }
+    case "DatePicker": {
+      const d = document.createElement("input");
+      const mode = str(n, "mode") ?? "datetime";
+      d.type = mode === "time" ? "time" : mode === "date" ? "date" : "datetime-local";
+      d.className = "hm-input";
+      d.value = str(n, "value") ?? "";
+      d.disabled = n.props.disabled === true || !interact;
+      d.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      d.addEventListener("change", () => interact?.pick(n, d.value));
+      e = d;
+      break;
+    }
+    case "TextField": {
+      const t = document.createElement("input");
+      const kb = str(n, "keyboard") ?? "text";
+      t.type = kb === "pin" ? "password" : "text";
+      if (kb !== "text") t.inputMode = "numeric";
+      t.className = "hm-input";
+      t.value = str(n, "value") ?? "";
+      t.placeholder = str(n, "placeholder") ?? "";
+      const ml = num(n, "maxLength");
+      if (ml) t.maxLength = ml;
+      t.disabled = n.props.disabled === true || !interact;
+      t.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      // On commit only (blur / return): the card is redrawn after every interaction.
+      t.addEventListener("change", () => interact?.type(n, t.value, false));
+      t.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); interact?.type(n, t.value, true); } });
+      e = t;
+      break;
+    }
+    case "Progress": {
+      const value = Math.min(1, Math.max(0, num(n, "value") ?? 0));
+      const color = css(str(n, "color"), "var(--accent)"), track = css(str(n, "trackColor"), "var(--toggle-off)");
+      const segments = arr<{ from: number; to: number; color: string }>(n, "segments") ?? [];
+      const thick = num(n, "thickness");
+      if (str(n, "kind") === "circular") {
+        e = el("span", "hm-progress-ring");
+        const w = thick ?? 6, r = 50 - w / 2;
+        const svg = svgEl("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
+        svg.append(svgEl("circle", { cx: 50, cy: 50, r, fill: "none", stroke: track, "stroke-width": w }));
+        for (const sg of segments) svg.append(svgEl("path", { d: arcPath(50, 50, r, sg.from * 360, sg.to * 360), fill: "none", stroke: css(sg.color), "stroke-width": w, opacity: 0.35 }));
+        if (value > 0) svg.append(svgEl("path", { d: arcPath(50, 50, r, 0, value * 360), fill: "none", stroke: color, "stroke-width": w, "stroke-linecap": "round" }));
+        e.append(svg);
+      } else {
+        e = el("span", "hm-progress");
+        e.style.background = track;
+        if (thick) e.style.height = `${thick}px`;
+        for (const sg of segments) {
+          const b = el("span", "hm-progress-seg");
+          b.style.left = `${sg.from * 100}%`; b.style.width = `${Math.max(0, sg.to - sg.from) * 100}%`; b.style.background = css(sg.color);
+          e.append(b);
+        }
+        const fill = el("span", "hm-progress-fill");
+        fill.style.width = `${value * 100}%`; fill.style.background = color;
+        e.append(fill);
+      }
+      e.setAttribute("role", "progressbar");
+      e.setAttribute("aria-valuenow", String(value));
+      break;
+    }
+    case "Path": {
+      e = el("span", "hm-path");
+      const svg = svgEl("svg", { viewBox: str(n, "viewBox") ?? "0 0 100 100", "aria-hidden": "true" });
+      const p = svgEl("path", { d: str(n, "d") ?? "", fill: css(str(n, "fill"), "none"), stroke: css(str(n, "stroke"), "none") });
+      const sw = num(n, "strokeWidth");
+      if (sw !== undefined) p.setAttribute("stroke-width", String(sw));
+      p.setAttribute("stroke-linecap", str(n, "lineCap") ?? "butt");
+      p.setAttribute("stroke-linejoin", str(n, "lineJoin") ?? "miter");
+      const dash = arr<number>(n, "dash");
+      const ts = num(n, "trimStart"), te = num(n, "trimEnd");
+      if (dash?.length) p.setAttribute("stroke-dasharray", dash.join(" "));
+      else if (ts !== undefined || te !== undefined) {
+        const a = ts ?? 0, b = te ?? 1;
+        p.setAttribute("pathLength", "1");
+        p.setAttribute("stroke-dasharray", `${Math.max(0, b - a)} 2`);
+        p.setAttribute("stroke-dashoffset", String(-a));
+      }
+      const speed = num(n, "flowSpeed");
+      const period = dash?.reduce((x, y) => x + y, 0) ?? 0;
+      if (speed && period > 0 && typeof p.animate === "function") {
+        p.animate([{ strokeDashoffset: "0" }, { strokeDashoffset: String(speed > 0 ? -period : period) }],
+          { duration: (period / Math.abs(speed)) * 1000, iterations: Infinity });
+      }
+      svg.append(p);
+      e.append(svg);
+      break;
+    }
+    case "Chart": {
+      e = el("span", "hm-chart");
+      e.append(chart(n, interact));
+      break;
+    }
+    case "Image": {
+      e = el("span", "hm-image");
+      e.setAttribute("role", "img");
+      e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+      e.textContent = str(n, "entity") ?? str(n, "path") ?? "image";
+      e.title = "Images are loaded by the host; the storybook shows a placeholder.";
+      break;
+    }
+    case "Modal": {
+      if (n.props.presented !== true) { e = el("span", "hm-modal-closed"); return e; }
+      e = el("div", "hm-modal");
+      const sheet = el("div", "hm-modal-sheet hm-vstack");
+      sheet.setAttribute("role", "dialog");
+      const head = el("div", "hm-modal-head");
+      const title = el("strong", "hm-text-headline");
+      title.textContent = str(n, "title") ?? "";
+      const close = document.createElement("button");
+      close.type = "button"; close.className = "hm-button hm-button-plain"; close.textContent = "Close";
+      close.disabled = !interact;
+      close.addEventListener("click", () => interact?.dismiss(n));
+      head.append(title, close);
+      sheet.append(head);
+      for (const c of n.children) sheet.append(node(c, "VStack", icons, interact));
+      e.append(sheet);
+      return e;
+    }
+    case "ChildCard": {
+      e = el("div", "hm-childcard");
+      e.textContent = `Card from config: ${str(n, "configPath") ?? "?"}`;
+      break;
+    }
     default:
       e = el("span", "hm-unknown");
       e.textContent = n.type;
@@ -123,10 +418,79 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
   const pad = num(n, "padding");
   if (pad !== undefined) e.style.padding = `${pad}px`;
   const bg = str(n, "background");
-  if (bg && bg !== "none") e.classList.add("hm-bg", `hm-bg-${bg}`);
+  if (bg && bg !== "none") { e.classList.add("hm-bg"); e.style.setProperty("--bg", css(bg)); }
+  const bgo = num(n, "backgroundOpacity");
+  if (bgo !== undefined) e.style.setProperty("--bg-opacity", String(bgo));
   const radius = num(n, "cornerRadius");
   if (radius !== undefined) e.style.borderRadius = `${radius}px`;
+  const bw = num(n, "borderWidth");
+  if (bw) e.style.border = `${bw}px solid ${css(str(n, "borderColor"), "var(--line)")}`;
+  const w = num(n, "width"), ht = num(n, "height");
+  if (w !== undefined) { e.style.width = `${w}px`; e.style.flex = "none"; }
+  if (ht !== undefined) e.style.height = `${ht}px`;
+  if (n.props.fillWidth === true) { e.style.alignSelf = parent === "HStack" ? "" : "stretch"; if (parent === "HStack") e.style.flex = "1 1 0"; }
+  if (n.props.fillHeight === true) { e.style.alignSelf = parent === "HStack" ? "stretch" : e.style.alignSelf; if (parent !== "HStack") e.style.flex = "1 1 0"; }
+  const ox = num(n, "offsetX") ?? 0, oy = num(n, "offsetY") ?? 0;
+  if (ox || oy) e.style.transform = `translate(${ox}px, ${oy}px)`;
   const op = num(n, "opacity");
   if (op !== undefined) e.style.opacity = String(op);
   return e;
+}
+
+/** A plain SVG chart: one shared x/y scale, the marks per series, threshold rules; no axis labels. */
+function chart(n: TreeNode, interact: Interact | undefined): SVGSVGElement {
+  const W = 300, H = 120;
+  const series = arr<{ name?: string; color?: string; kind?: string; x?: number[]; y: (number | null)[] }>(n, "series") ?? [];
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": str(n, "accessibilityLabel") ?? "chart" });
+  const xsOf = (s: (typeof series)[number]) => s.y.map((_, i) => s.x?.[i] ?? i);
+  const allX = series.flatMap(xsOf), allY = series.flatMap((s) => s.y.filter((v): v is number => v !== null));
+  if (!allX.length || !allY.length) return svg;
+  const x0 = Math.min(...allX), x1 = Math.max(...allX);
+  const y0 = num(n, "yMin") ?? Math.min(0, ...allY), y1 = num(n, "yMax") ?? Math.max(...allY);
+  const sx = (x: number) => (x1 === x0 ? W / 2 : ((x - x0) / (x1 - x0)) * W);
+  const sy = (y: number) => (y1 === y0 ? H / 2 : H - ((y - y0) / (y1 - y0)) * H);
+  const lw = num(n, "lineWidth") ?? 2;
+  series.forEach((s, si) => {
+    const kind = s.kind ?? str(n, "kind") ?? "line";
+    const color = css(s.color ?? PALETTE[si % PALETTE.length]);
+    const xs = xsOf(s);
+    const pts: (Point | null)[] = s.y.map((v, i) => (v === null ? null : [sx(xs[i]!), sy(v)]));
+    const stroke = { fill: "none", stroke: color, "stroke-width": lw, "vector-effect": "non-scaling-stroke" };
+    if (kind === "bar" || kind === "heatStrip") {
+      const bw = Math.max(1, W / Math.max(1, s.y.length) - (kind === "bar" ? 1 : 0));
+      s.y.forEach((v, i) => {
+        if (v === null) return;
+        const x = sx(xs[i]!) - (s.y.length > 1 ? bw / 2 : 0);
+        if (kind === "bar") svg.append(svgEl("rect", { x, y: Math.min(sy(v), sy(Math.max(y0, 0))), width: bw, height: Math.abs(sy(Math.max(y0, 0)) - sy(v)), fill: color }));
+        else svg.append(svgEl("rect", { x, y: 0, width: bw, height: H, fill: color, opacity: y1 === y0 ? 1 : 0.15 + 0.85 * ((v - y0) / (y1 - y0)) }));
+      });
+    } else if (kind === "scatter") {
+      for (const p of pts) if (p) svg.append(svgEl("circle", { cx: p[0], cy: p[1], r: 2, fill: color }));
+    } else if (kind === "step") {
+      const stepped: (Point | null)[] = [];
+      pts.forEach((p, i) => { const prev = pts[i - 1]; if (p && prev) stepped.push([p[0], prev[1]]); stepped.push(p); });
+      svg.append(svgEl("path", { d: polylinePath(stepped), ...stroke }));
+    } else {
+      const d = polylinePath(pts, { smooth: n.props.smooth === true });
+      if (kind === "area") {
+        const valid = pts.filter((p): p is Point => p !== null);
+        if (valid.length) svg.append(svgEl("path", { d: `${d}L${valid[valid.length - 1]![0]} ${H}L${valid[0]![0]} ${H}Z`, fill: color, opacity: 0.2 }));
+      }
+      svg.append(svgEl("path", { d, ...stroke }));
+    }
+  });
+  for (const t of arr<{ value: number; color?: string }>(n, "thresholds") ?? []) {
+    svg.append(svgEl("line", { x1: 0, x2: W, y1: sy(t.value), y2: sy(t.value), stroke: css(t.color, "var(--secondary)"), "stroke-dasharray": "4 3", "vector-effect": "non-scaling-stroke" }));
+  }
+  if (has(n, "onSelect") && interact && series[0]) {
+    svg.addEventListener("click", (ev) => {
+      const box = svg.getBoundingClientRect();
+      const x = ((ev.clientX - box.left) / (box.width || 1)) * W;
+      const xs = xsOf(series[0]!);
+      let best = 0;
+      xs.forEach((v, i) => { if (Math.abs(sx(v) - x) < Math.abs(sx(xs[best]!) - x)) best = i; });
+      interact.select(n, 0, best);
+    });
+  }
+  return svg;
 }

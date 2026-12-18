@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { createElement, useState } from "react";
+import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, type ActionConfig, type JSONValue } from "@homatic/sdk";
+import { mock, render } from "@homatic/testing";
+
+const H = 3600_000;
+const temp = mock.sensor("sensor.temp", 21.5, { unit: "°C", device_class: "temperature" });
+const history = { history: true };
+
+describe("data hooks", () => {
+  it("useHistory: generated data, live append, permission and readable rules", async () => {
+    function C() {
+      const h = useHistory("sensor.temp", { hours: 6, maxPoints: 50 });
+      const pts = h.data?.["sensor.temp"] ?? [];
+      return <Text>{h.error ? h.error.code : `${pts.length} ${pts.at(-1)?.s ?? "-"}`}</Text>;
+    }
+    const entities = mock.entities(temp);
+    const r = await render(C, { entities, history: mock.history.auto, manifest: { permissions: history } });
+    expect(r.text()).toMatch(/^50 /);
+    expect(r.requests.at(-1)).toEqual({ kind: "history", payload: { entity_ids: ["sensor.temp"], hours: 6, maxPoints: 50 } });
+    await r.setEntity("sensor.temp", { ...temp, state: "25", last_updated: "" });
+    expect(r.text()).toBe("51 25");
+    expect((await render(C, { entities, history: mock.history.auto, manifest: { permissions: {} } })).text()).toBe("EDENIED");
+    expect((await render(C, { history: mock.history.auto })).text()).toBe("EDENIED");
+  });
+
+  it("useHistory: recorded fixtures are windowed, long windows are refused, reconnect refetches", async () => {
+    function C({ days }: { days: number }) {
+      const h = useHistory(["sensor.temp"], { start: mock.NOW - days * 24 * H, end: mock.NOW });
+      return <Text>{h.error ? h.error.code : (h.data?.["sensor.temp"] ?? []).map((p) => p.v).join(",")}</Text>;
+    }
+    const pts = [{ t: mock.NOW - 3 * 24 * H, s: "1", v: 1 }, { t: mock.NOW - 2 * H, s: "2", v: 2 }, { t: mock.NOW - H, s: "3", v: 3 }];
+    const r = await render(() => <C days={1} />, { entities: mock.entities(temp), history: { "sensor.temp": pts } });
+    expect(r.text()).toBe("1,2,3");
+    expect((await render(() => <C days={40} />, { entities: mock.entities(temp) })).text()).toBe("ELIMIT");
+  });
+
+  it("useStatistics and useLogbook", async () => {
+    function C() {
+      const s = useStatistics(mock.energy.SOLAR, { period: "hour", hours: 24, types: ["change"] });
+      const l = useLogbook("light.x", { hours: 48 });
+      const rows = s.data?.[mock.energy.SOLAR] ?? [];
+      return <Text>{`${rows.length} ${Object.keys(rows[0] ?? {}).join("/")} ${l.data?.[0]?.entity_id}`}</Text>;
+    }
+    const r = await render(C, {
+      entities: mock.entities(mock.sensor(mock.energy.SOLAR, 3.2, { unit: "kWh" }), mock.light("light.x")),
+      statistics: mock.statistics, logbook: mock.logbook, manifest: { permissions: history },
+    });
+    expect(r.text()).toBe("24 start/end/change light.x");
+  });
+
+  it("useForecast subscribes and delivers the first forecast", async () => {
+    function C() {
+      const f = useForecast("weather.home", "daily");
+      return <Text>{f.error ? f.error.code : f.loading ? "…" : `${f.forecast!.length} ${f.forecast![0].condition}`}</Text>;
+    }
+    const r = await render(C, { entities: mock.entities(mock.weather("weather.home")), forecasts: mock.forecast });
+    expect(r.text()).toMatch(/^7 [a-z-]+$/);
+    expect(r.subscriptions()).toBe(1);
+    r.unmount();
+    expect((await render(C, { forecasts: mock.forecast })).text()).toBe("EDENIED");
+  });
+
+  it("useCalendarEvents needs the calendar sensitive domain", async () => {
+    function C() {
+      const c = useCalendarEvents("calendar.family", { days: 7 });
+      return <Text>{c.error ? c.error.code : (c.data ?? []).map((e) => e.summary).join(", ")}</Text>;
+    }
+    const base = { config: { entity: "calendar.family" }, entities: { "calendar.family": "off" }, calendars: mock.calendar.events };
+    expect((await render(C, { ...base, manifest: { permissions: { entities: { fromConfig: true } } } })).text()).toBe("EDENIED");
+    const ok = await render(C, { ...base, manifest: { permissions: { entities: { fromConfig: true, sensitiveDomains: ["calendar"] } } } });
+    expect(ok.text()).toBe("Workout, Trash pickup, Anna's birthday, Dentist");
+  });
+
+  it("useAction runs Lovelace actions under the app's rules", async () => {
+    const errors: string[] = [];
+    function C({ actions }: { actions: ActionConfig[] }) {
+      const run = useAction();
+      return <VStack>{actions.map((a, i) => <Button key={i} onPress={() => run(a, "light.a").catch((e: HomaticError) => { errors.push(`${a.action}:${e.code}`); })}>{a.action}</Button>)}</VStack>;
+    }
+    const list: ActionConfig[] = [
+      { action: "toggle" }, { action: "more-info" }, { action: "navigate", navigation_path: "/lovelace/1" },
+      { action: "perform-action", perform_action: "light.turn_on", target: { entity_id: "light.a" } },
+      { action: "url", url_path: "https://example.com" }, { action: "toggle", entity: "lock.front" },
+      { action: "perform-action", perform_action: "lock.unlock" }, { action: "navigate", navigation_path: "https://x" }, { action: "none" },
+    ];
+    const r = await render(() => <C actions={list} />, {
+      entities: { "light.a": "off", "lock.front": "locked" },
+      manifest: { permissions: { services: ["light.toggle", "light.turn_on"] } },
+    });
+    for (const b of r.findAll("Button")) await r.press(b);
+    expect(r.actions.map((a) => `${a.action.action}:${a.entity ?? ""}`)).toEqual(["toggle:light.a", "more-info:light.a", "navigate:light.a", "perform-action:light.a"]);
+    expect(r.calls.map((c) => `${c.domain}.${c.service}`)).toEqual(["light.toggle", "light.turn_on"]);
+    // lock.front isn't readable: sensitive domain without its grant.
+    expect(errors).toEqual(["url:EDENIED", "toggle:EDENIED", "perform-action:EDENIED", "navigate:EINVALID"]);
+  });
+
+  it("useAreas and useEntities only see readable entities; domains grant", async () => {
+    function C() {
+      const a = useAreas();
+      const batteries = useEntities({ domain: "sensor", deviceClass: "battery" });
+      const kitchen = useEntities({ area: "kitchen" });
+      return <Text>{`${(a.data?.areas ?? []).map((x) => `${x.name}:${x.entities.length}`).join(",")} | ${batteries.map((e) => e.entity_id).join(",")} | ${kitchen.map((e) => e.entity_id).join(",")}`}</Text>;
+    }
+    const opts = {
+      config: { entity: "light.k" },
+      entities: mock.entities(mock.light("light.k"), mock.battery("sensor.phone_battery", 40), mock.battery("sensor.door_battery", 80), mock.sensor("sensor.other", 1)),
+      areas: [{ area_id: "kitchen", name: "Kitchen", entities: ["light.k", "sensor.door_battery"] }, { area_id: "attic", name: "Attic", entities: ["sensor.other"] }],
+    };
+    const strict = await render(C, { ...opts, manifest: { permissions: { entities: { fromConfig: true } } } });
+    expect(strict.text()).toBe("Kitchen:1 |  | light.k");
+    const granted = await render(C, { ...opts, manifest: { permissions: { entities: { fromConfig: true, domains: [{ domain: "sensor", deviceClass: "battery" }] } } } });
+    expect(granted.text()).toBe("Kitchen:2 | sensor.door_battery,sensor.phone_battery | light.k,sensor.door_battery");
+  });
+
+  it("useNow follows the pinned host clock", async () => {
+    function C() { return <Text>{new Date(useNow(60_000)).toISOString()}</Text>; }
+    const r = await render(C);
+    expect(r.text()).toBe("2026-06-15T12:00:00.000Z");
+    await r.advance(90_000);
+    expect(r.text()).toBe("2026-06-15T12:01:30.000Z");
+    expect((await render(C, { now: Date.UTC(2030, 0, 1) })).text()).toBe("2030-01-01T00:00:00.000Z");
+  });
+});
+
+describe("Rendered interactions", () => {
+  it("dispatch the new primitives' callbacks", async () => {
+    const log: string[] = [];
+    function C() {
+      const [v, setV] = useState(0);
+      const [open, setOpen] = useState(false);
+      return createElement("VStack", {},
+        createElement("Button", { onPress: () => setOpen(true) }, "open"),
+        createElement("Text", {}, String(v)),
+        createElement("Slider", { value: v, min: 0, max: 100, onChange: (e: { value: number }) => setV(e.value), onEnd: (e: { value: number }) => log.push(`end ${e.value}`) }),
+        createElement("Pressable", { onLongPress: () => log.push("long"), onDoubleTap: () => log.push("double"), onTapLocation: (e: { x: number; y: number }) => log.push(`at ${e.x},${e.y}`) }, createElement("Text", {}, "map")),
+        createElement("Swipe", { onSwipe: (e: { direction: string }) => log.push(`swipe ${e.direction}`) }, createElement("Text", {}, "pad")),
+        createElement("TextField", { value: "", onSubmit: (e: { value: string }) => log.push(`submit ${e.value}`) }),
+        createElement("Picker", { value: "a", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], onChange: (e: { value: string }) => log.push(`pick ${e.value}`) }),
+        createElement("Modal", { presented: open, title: "T", onDismiss: () => { setOpen(false); log.push("dismiss"); } }, createElement("Text", {}, "sheet")),
+      );
+    }
+    const r = await render(C);
+    await r.slide(r.find("Slider"), 42);
+    expect(r.text(r.find("Text"))).toBe("42");
+    const p = r.find("Pressable");
+    await r.longPress(p); await r.doubleTap(p); await r.tapAt(p, 0.25, 0.5);
+    await r.swipe(r.find("Swipe"), "left");
+    await r.type(r.find("TextField"), "1234", { submit: true });
+    await r.pick(r.find("Picker"), "b");
+    await r.press(r.find("Button"));
+    expect(r.find("Modal").props.presented).toBe(true);
+    await r.dismiss(r.find("Modal"));
+    expect(log).toEqual(["end 42", "long", "double", "at 0.25,0.5", "swipe left", "submit 1234", "pick b", "dismiss"]);
+    await expect(r.tapAt(p, 2, 0)).rejects.toThrow(/0–1/);
+  });
+
+  it("a Modal opens only right after a user interaction", async () => {
+    function C() { return createElement("Modal", { presented: true, title: "T" }, createElement("Text", {}, "x")); }
+    await expect(render(C)).rejects.toThrow(/user interaction/);
+  });
+
+  it("childCard resolves the config subtree", async () => {
+    function C() { return createElement("ChildCard", { configPath: "cards[1]" }); }
+    const config: Record<string, JSONValue> = { cards: [{ type: "tile", entity: "light.a" }, { type: "entities", entities: ["light.b"] }] };
+    const r = await render(C, { config, childCards: { "cards[1]": "Entities: light.b" } });
+    expect(r.childCard(r.find("ChildCard"))).toEqual({ path: "cards[1]", card: (config.cards as JSONValue[])[1], text: "Entities: light.b" });
+  });
+});

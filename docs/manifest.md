@@ -19,7 +19,7 @@ refused. What each permission means is in [permissions.md](permissions.md).
   "license": "MIT",
   "source": "https://github.com/homatic-community/plugins/tree/main/plugins/hello",
   "cardTypes": ["custom:homatic-hello-card"],
-  "sdk": "^0.1.0",
+  "sdk": "^0.2.0",
   "permissions": {
     "entities": { "fromConfig": true, "configKeys": ["sensor", "light"] },
     "services": ["light.toggle"],
@@ -38,6 +38,10 @@ refused. What each permission means is in [permissions.md](permissions.md).
   ([versioning.md](versioning.md)).
 - `name`, `description` and `author.name` are shown as plain text (never markdown) in the consent sheet;
   control and bidi-override characters are stripped.
+- `rowTypes` (SDK 0.2) are entity-row types: a row `type: custom:…` inside an `entities` card is rendered by
+  the plugin, with the row's config as `useConfig()` and the same permission rules as a card. `featureTypes`
+  are tile-card features (`features: [{ type: custom:… }]`), rendered under the tile with the tile's entity
+  readable. A plugin still lists at least one `cardTypes` entry.
 - Changing `permissions` in an update makes the app ask the user again if the new set is larger
   ([permissions.md](permissions.md#updates-and-re-consent)).
 
@@ -58,18 +62,22 @@ refused. What each permission means is in [permissions.md](permissions.md).
 | `license` | yes | string | SPDX license identifier, e.g. MIT or Apache-2.0. | pattern `^[A-Za-z0-9.+-]{2,40}$` |
 | `source` | yes | string | Public source URL (the plugin's folder in the plugins repo). | pattern `^https://[^\s]{1,200}$` |
 | `cardTypes` | yes | array of string | Lovelace card types this plugin renders, e.g. custom:homatic-hello-card. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
-| `sdk` | yes | string | SDK/runtime range the plugin was built for, e.g. ^0.1.0. | pattern `^[0-9.^~<>= ]+$`, max length 40 |
+| `rowTypes` |  | array of string | Entity-row types (an `entities` card row with `type: custom:…`) this plugin renders. The row gets the same root as a card; its config is the row config. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
+| `featureTypes` |  | array of string | Tile-card feature types (`features: [{ type: custom:… }]`) this plugin renders, below the tile with the tile's entity. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
+| `sdk` | yes | string | SDK/runtime range the plugin was built for, e.g. ^0.2.0. | pattern `^[0-9.^~<>= ]+$`, max length 40 |
 | `permissions` | yes | object |  |  |
 | `permissions.entities` |  | object |  |  |
 | `permissions.entities.fromConfig` |  | boolean | Entities named in the card config (at configKeys) are readable. |  |
 | `permissions.entities.configKeys` |  | array of string | Config paths scanned for entity ids. Default: entity, entities[], entities[].entity, *.entity. | max 16 items, items: `^([a-z_][a-z0-9_]{0,39}\|\*)(\[\])?(\.[a-z_][a-z0-9_]{0,39}(\[\])?){0,3}$` |
 | `permissions.entities.related` |  | array of string | PLANNED: entities of these domains on the same device. Rejected until implemented. | max 8 items, items: `^[a-z_]{2,32}$` |
 | `permissions.entities.extra` |  | array of any | Fixed entities, always readable. | max 32 items |
-| `permissions.entities.sensitiveDomains` |  | array of `"lock"` \| `"alarm_control_panel"` \| `"camera"` \| `"person"` \| `"device_tracker"` \| `"cover"` \| `"siren"` | Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens). Shown separately in consent. | max 7 items |
+| `permissions.entities.domains` |  | array of object | Every entity of these domains (optionally only one device class) is readable, for whole-home cards like a battery list. Shown as its own consent line. Sensitive domains can't be granted this way. | max 8 items |
+| `permissions.entities.sensitiveDomains` |  | array of `"lock"` \| `"alarm_control_panel"` \| `"camera"` \| `"person"` \| `"device_tracker"` \| `"cover"` \| `"siren"` \| `"calendar"` | Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens, calendars). Shown separately in consent. | max 8 items |
 | `permissions.services` |  | array of string | domain.service calls the plugin may make. Targets must be allowed entities. | max 64 items, items: `^[a-z_][a-z0-9_]{0,63}\.[a-z_][a-z0-9_]{0,63}$` |
 | `permissions.servicesFromConfig` |  | object | Config keys whose `domain.service` strings are also allowed (e.g. tap_action.service). Dangerous domains are never granted. |  |
 | `permissions.servicesFromConfig.keys` | yes | array of string |  | max 8 items, items: `^[a-z_][a-z0-9_.\[\]]{0,80}$` |
 | `permissions.storage` |  | integer | Bytes of persistent key/value storage. | ≥ 0, ≤ 65536 |
+| `permissions.history` |  | boolean | Recorded history, long-term statistics and the logbook of the readable entities (useHistory, useStatistics, useLogbook). Shown as its own consent line. |  |
 | `permissions.integrations` |  | array of string | Integration profiles (defined by the app) the plugin may use: WS requests, events and REST calls. | max 8 items, items: `^[a-z_][a-z0-9_]{1,40}$` |
 | `permissions.network` |  | object | PLANNED: https hosts the plugin may fetch from. Rejected until implemented. |  |
 | `permissions.network.domains` | yes | array of object |  | max 8 items |
