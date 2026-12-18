@@ -228,6 +228,10 @@
           "type": "boolean",
           "description": "Recorded history, long-term statistics and the logbook of the readable entities (useHistory, useStatistics, useLogbook). Shown as its own consent line."
         },
+        "templates": {
+          "type": "boolean",
+          "description": "Home Assistant templates written in the card config (useTemplate). HA renders them with the user's access, so a template can show any entity the user names in it; the plugin can only point at its config, never send its own template. Shown as its own consent line."
+        },
         "integrations": {
           "type": "array",
           "maxItems": 8,

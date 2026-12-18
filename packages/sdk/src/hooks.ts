@@ -390,6 +390,58 @@ export function useForecast(entityId: string | undefined | null, type: ForecastT
   return { forecast: current.forecast, error: current.error, loading: !!key && !current.forecast && !current.error };
 }
 
+export interface TemplateState {
+  /** The rendered text; updates whenever an entity the template reads changes. */
+  result: string | undefined;
+  error: HomaticError | undefined;
+  loading: boolean;
+}
+
+/**
+ * Renders a Home Assistant template (Jinja) **from the card's own config** at `configPath` (`name`,
+ * `entities[2].secondary`), live. The plugin can't pass template text: it only points at the user's config,
+ * like `ChildCard`, so a template reads only what the user wrote into it. `variables` are plain values the
+ * template can use (`{{ config.entity }}`). Needs `permissions.templates`; counts as one subscription.
+ * `error`: `EDENIED` (no permission), `EINVALID` (no template string at the path, or too long), `EFAILED`
+ * (HA couldn't render it).
+ */
+export function useTemplate(configPath: string | undefined | null, opts: { variables?: Record<string, JSONValue> } = {}): TemplateState {
+  const { bridge, rootId, store } = useRoot();
+  const path = typeof configPath === "string" ? configPath : "";
+  const vars = opts.variables ? JSON.stringify(opts.variables) : "";
+  const [state, setState] = useState<{ key: string; result?: string; error?: HomaticError }>({ key: "" });
+  const key = path ? `${path}|${vars}` : "";
+  useEffect(() => {
+    if (!key) return;
+    let sub: number | undefined;
+    let live = true;
+    const payload: Record<string, JSONValue> = { configPath: path };
+    if (vars) payload.variables = JSON.parse(vars) as JSONValue;
+    bridge.request(rootId, "template", payload).then((r) => {
+      const sid = (r as { subscription?: number })?.subscription;
+      if (typeof sid !== "number") return;
+      if (!live) { void bridge.request(rootId, "unsubscribe", { subscription: sid }).catch(() => {}); return; }
+      sub = sid;
+      store.onEvent(sid, (d) => {
+        if (!live) return;
+        const ev = (d ?? {}) as { result?: JSONValue; error?: JSONValue };
+        setState(ev.error !== undefined && ev.error !== null
+          ? { key, error: toHomaticError("EFAILED") }
+          : { key, result: ev.result === null || ev.result === undefined ? "" : String(ev.result) });
+      });
+    }, (e) => { if (live) setState({ key, error: toHomaticError(e) }); });
+    return () => {
+      live = false;
+      if (sub !== undefined) {
+        store.offEvent(sub);
+        void bridge.request(rootId, "unsubscribe", { subscription: sub }).catch(() => {});
+      }
+    };
+  }, [bridge, rootId, store, key]);
+  const current = state.key === key ? state : { result: undefined, error: undefined };
+  return { result: current.result, error: current.error, loading: !!key && current.result === undefined && !current.error };
+}
+
 /** One calendar event. Timed events have ISO 8601 date-times, all-day events `YYYY-MM-DD` dates (end exclusive). */
 export interface CalendarEvent {
   calendar: string;

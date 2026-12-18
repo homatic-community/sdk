@@ -23,6 +23,8 @@ export type RequestKind =
   | "logbook"
   /** `{entity_id, type}` → `{subscription}`; `ForecastItem[]` arrive as events, the first one right away */
   | "forecast"
+  /** `{configPath, variables?}` → `{subscription}`; `{result}` or `{error}` arrive as events (needs `permissions.templates`) */
+  | "template"
   /** `{entity_ids, days | start+end}` → `CalendarEvent[]` sorted by start (calendar is a sensitive domain) */
   | "calendar"
   /** `{action, entity_id?}` → `null`; a Lovelace action config, checked like the app's own tap actions */

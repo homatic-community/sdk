@@ -161,6 +161,19 @@ temperature, templow?, precipitation?, precipitation_probability?, humidity?, wi
 is_daytime? }`. The first forecast arrives right after subscribing, updates when HA has new data. Counts as one
 of the card's subscriptions. `EINVALID`: not a weather entity or unsupported type.
 
+## useTemplate
+
+```ts
+const { result, error, loading } = useTemplate("secondary", { variables: { config } });
+```
+
+Renders the Home Assistant template (Jinja) found in the card config at a path (`name`, `entities[2].state`),
+live: `result` updates when an entity the template reads changes. The plugin only points at its config,
+never sends template text; needs `permissions.templates` and counts as one subscription. Text without
+`{{ }}`/`{% %}` comes back as it is. `variables` are plain values the template can use. `EINVALID`: no string
+at the path or over 4096 characters; `EFAILED`: HA couldn't render it. In `@homatic/testing` a Jinja subset
+renders against the fixture entities (`renderMockTemplate`); give anything else a `templates` fixture.
+
 ## useCalendarEvents
 
 ```ts

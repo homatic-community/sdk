@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement, useState } from "react";
-import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, type ActionConfig, type JSONValue } from "@homatic/sdk";
-import { mock, render } from "@homatic/testing";
+import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, useTemplate, type ActionConfig, type JSONValue } from "@homatic/sdk";
+import { mock, render, renderMockTemplate } from "@homatic/testing";
 
 const H = 3600_000;
 const temp = mock.sensor("sensor.temp", 21.5, { unit: "°C", device_class: "temperature" });
@@ -59,6 +59,39 @@ describe("data hooks", () => {
     expect(r.subscriptions()).toBe(1);
     r.unmount();
     expect((await render(C, { forecasts: mock.forecast })).text()).toBe("EDENIED");
+  });
+
+  it("useTemplate renders a config template live, only with permissions.templates", async () => {
+    function C({ path = "name" }: { path?: string }) {
+      const t = useTemplate(path, { variables: { config: { entity: "sensor.temp" } } });
+      return <Text>{t.error ? t.error.code : t.loading ? "…" : t.result!}</Text>;
+    }
+    const config = { name: "{{ states(config.entity) | float | round(0) }} °C {% if is_state('light.a', 'on') %}lit{% else %}dark{% endif %}", plain: "Hi", list: [1], bad: "{{ now() }}" };
+    const entities = { ...mock.entities(temp), "light.a": "on" };
+    const ok = { manifest: { permissions: { templates: true } } };
+    const r = await render(() => <C />, { config, entities, ...ok });
+    expect(r.text()).toBe("22 °C lit");
+    expect(r.requests.at(-1)).toEqual({ kind: "template", payload: { configPath: "name", variables: { config: { entity: "sensor.temp" } } } });
+    expect(r.subscriptions()).toBe(1);
+    await r.setEntity("light.a", "off");
+    expect(r.text()).toBe("22 °C dark");
+    r.unmount();
+    expect((await render(() => <C />, { config, entities, manifest: { permissions: {} } })).text()).toBe("EDENIED");
+    expect((await render(() => <C path="plain" />, { config, ...ok })).text()).toBe("Hi");
+    expect((await render(() => <C path="list" />, { config, ...ok })).text()).toBe("EINVALID");
+    expect((await render(() => <C path="nope" />, { config, ...ok })).text()).toBe("EINVALID");
+    expect((await render(() => <C path="bad" />, { config, ...ok })).text()).toBe("EFAILED");
+    expect((await render(() => <C path="bad" />, { config, ...ok, templates: { "{{ now() }}": "12:00" } })).text()).toBe("12:00");
+  });
+
+  it("renderMockTemplate covers the common row-template subset", () => {
+    const e = mock.entities(temp, mock.light("light.a", { on: true, brightness: 128 }));
+    const r = (t: string, v = {}) => renderMockTemplate(t, v, e);
+    expect(r("{{ (state_attr('light.a', 'brightness') / 255 * 100) | round }}%")).toBe("50%");
+    expect(r("{{ states.sensor.temp.state ~ ' ' ~ states.sensor.temp.attributes.unit_of_measurement }}")).toBe("21.5 °C");
+    expect(r("{{ 'on' if is_state('light.a', 'on') else 'off' }}|{{ 'x' in ['x', 'y'] }}|{{ has_value('sensor.nope') }}")).toBe("on|True|False");
+    expect(r("{{ states('sensor.nope') }}{# note #}")).toBe("unknown");
+    expect(() => r("{% for x in y %}{% endfor %}")).toThrow(/not supported/);
   });
 
   it("useCalendarEvents needs the calendar sensitive domain", async () => {

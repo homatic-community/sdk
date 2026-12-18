@@ -38,6 +38,10 @@ export const LIMITS = {
   maxCalendarDays: 62,
   /** Events `useCalendarEvents` returns at most (the earliest are kept). */
   maxCalendarEvents: 500,
+  /** Characters of a template `useTemplate` renders (longer config strings are refused with EINVALID). */
+  maxTemplateLength: 4096,
+  /** Characters of a rendered template result (longer results are cut). */
+  maxTemplateResult: 4096,
   /** Data points (summed `y` values over all series) of one Chart. */
   maxChartPoints: 2000,
   /** Series of one Chart. */

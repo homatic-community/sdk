@@ -4,10 +4,12 @@ import { LIMITS, type ActionConfig, type Area, type CalendarEvent, type Floor, t
 import { HomaticError, RootContext, RootStore, SharedStorage } from "@homatic/sdk/internal";
 import { OpTree, SchemaError, checkProps, childCardConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode } from "./tree.ts";
 import { MOCK_NOW, startOfDay } from "./mock/core.ts";
+import { renderMockTemplate } from "./template.ts";
 import type { CalendarFixture, ForecastFixture, HistoryFixture, LogbookFixture, StatisticsFixture } from "./mock/data.ts";
 
 export { OpTree, SchemaError, checkProps, childCardConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode };
 export { mock } from "./mock/index.ts";
+export { renderMockTemplate };
 export type * from "./mock/index.ts";
 
 /** Domains the app treats as sensitive: readable only when the manifest lists them in `entities.sensitiveDomains`. */
@@ -21,6 +23,8 @@ export interface MockPermissions {
   integrations?: string[];
   /** `history`, `statistics` and `logbook` requests. */
   history?: boolean;
+  /** `useTemplate`: render templates from the card config. */
+  templates?: boolean;
   entities?: {
     fromConfig?: boolean;
     configKeys?: string[];
@@ -75,6 +79,11 @@ export interface RenderOptions {
   floors?: Floor[];
   /** The host's "now" (epoch ms or Date) for `useNow` and relative windows; default `mock.NOW`. `"live"`: the real clock. */
   now?: number | Date | "live";
+  /**
+   * `useTemplate` results: template text → rendered text, or a function. Without a match the mock renders a Jinja
+   * subset itself (`renderMockTemplate`), reading every fixture entity like HA would.
+   */
+  templates?: Record<string, string> | ((template: string, variables: Record<string, JSONValue>) => string | undefined);
   /** What the app would show for a `ChildCard` at a config path (see `Rendered.childCard`). */
   childCards?: Record<string, string>;
   /** Called after every commit the tree accepted, and once with the error when one is rejected (storybook). */
@@ -172,6 +181,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
   const calls: ServiceCall[] = [];
   const requests: { kind: RequestKind; payload: JSONValue }[] = [];
   const subs = new Map<number, { profile: string; eventType: string }>();
+  const templateSubs = new Map<number, { template: string; variables: Record<string, JSONValue> }>();
   let nextSub = 1;
   const perms = opts.manifest?.permissions;
   const actions: ActionRun[] = [];
@@ -285,6 +295,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
         }
         case "unsubscribe":
           subs.delete(Number(p.subscription));
+          templateSubs.delete(Number(p.subscription));
           return null;
         case "history": {
           requireHistory();
@@ -332,6 +343,18 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
           const sid = subscribe("forecast", `${id}|${type}`);
           // Like HA, the current forecast follows the subscription right away.
           setTimeout(() => { if (subs.has(sid)) { store.emit(sid, items as unknown as JSONValue); renderer.flush(); } }, 0);
+          return { subscription: sid };
+        }
+        case "template": {
+          if (perms && !perms.templates) fail("EDENIED");
+          if (typeof p.configPath !== "string") fail("EINVALID");
+          const template = resolveConfigPath(config, p.configPath as string);
+          if (typeof template !== "string" || template.length > LIMITS.maxTemplateLength) fail("EINVALID");
+          const variables = (p.variables ?? {}) as Record<string, JSONValue>;
+          if (typeof variables !== "object" || Array.isArray(variables)) fail("EINVALID");
+          const sid = subscribe("template", p.configPath as string);
+          templateSubs.set(sid, { template: template as string, variables });
+          setTimeout(() => { if (subs.has(sid)) { emitTemplate(sid); renderer.flush(); } }, 0);
           return { subscription: sid };
         }
         case "calendar": {
@@ -401,7 +424,22 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
   };
 
   const entities: Record<string, HassEntity> = {};
-  for (const [id, e] of Object.entries(opts.entities ?? {})) { const x = toEntity(id, e); if (grantable(x)) entities[id] = x; }
+  // Templates run in HA with the user's access, so they see every fixture entity, readable or not.
+  const allEntities: Record<string, HassEntity> = {};
+  for (const [id, e] of Object.entries(opts.entities ?? {})) { const x = toEntity(id, e); allEntities[id] = x; if (grantable(x)) entities[id] = x; }
+  function emitTemplate(sid: number) {
+    const t = templateSubs.get(sid);
+    if (!t) return;
+    const fx = opts.templates;
+    let result = typeof fx === "function" ? fx(t.template, t.variables) : fx?.[t.template];
+    if (result === undefined) {
+      try { result = renderMockTemplate(t.template, t.variables, allEntities); } catch (e) {
+        store.emit(sid, { error: e instanceof Error ? e.message : String(e) });
+        return;
+      }
+    }
+    store.emit(sid, { result: result.slice(0, LIMITS.maxTemplateResult) });
+  }
   store.apply({ config, entities, theme: opts.theme ?? { colorScheme: "light" }, locale: opts.locale ?? { language: "en", uses24h: true }, epoch: 1 });
   const root = { rootId: 1, bridge, store };
   renderer.render(1, createElement(RootContext.Provider, { value: root }, createElement(Component)));
@@ -472,7 +510,9 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     },
     async setEntity(id, e) {
       const x = toEntity(id, e);
+      allEntities[id] = x;
       store.apply({ entities: { [id]: grantable(x) ? x : null } });
+      for (const sid of templateSubs.keys()) emitTemplate(sid);
       renderer.flush();
       await settle();
     },

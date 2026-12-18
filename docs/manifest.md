@@ -78,6 +78,7 @@ refused. What each permission means is in [permissions.md](permissions.md).
 | `permissions.servicesFromConfig.keys` | yes | array of string |  | max 8 items, items: `^[a-z_][a-z0-9_.\[\]]{0,80}$` |
 | `permissions.storage` |  | integer | Bytes of persistent key/value storage. | ≥ 0, ≤ 65536 |
 | `permissions.history` |  | boolean | Recorded history, long-term statistics and the logbook of the readable entities (useHistory, useStatistics, useLogbook). Shown as its own consent line. |  |
+| `permissions.templates` |  | boolean | Home Assistant templates written in the card config (useTemplate). HA renders them with the user's access, so a template can show any entity the user names in it; the plugin can only point at its config, never send its own template. Shown as its own consent line. |  |
 | `permissions.integrations` |  | array of string | Integration profiles (defined by the app) the plugin may use: WS requests, events and REST calls. | max 8 items, items: `^[a-z_][a-z0-9_]{1,40}$` |
 | `permissions.network` |  | object | PLANNED: https hosts the plugin may fetch from. Rejected until implemented. |  |
 | `permissions.network.domains` | yes | array of object |  | max 8 items |

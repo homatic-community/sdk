@@ -29,6 +29,8 @@ shows the card's error state. Exceeding a request limit rejects the request with
 | `maxLogbookEntries` | 500 | Entries `useLogbook` returns at most (the newest are kept). |
 | `maxCalendarDays` | 62 | Longest window of `useCalendarEvents`, in days. |
 | `maxCalendarEvents` | 500 | Events `useCalendarEvents` returns at most (the earliest are kept). |
+| `maxTemplateLength` | 4096 | Characters of a template `useTemplate` renders (longer config strings are refused with EINVALID). |
+| `maxTemplateResult` | 4096 | Characters of a rendered template result (longer results are cut). |
 | `maxChartPoints` | 2000 | Data points (summed `y` values over all series) of one Chart. |
 | `maxChartSeries` | 8 | Series of one Chart. |
 | `maxChartBytes` | 98304 | JSON bytes of a Chart's `series` (2000 points with epoch-ms `x` fit). |

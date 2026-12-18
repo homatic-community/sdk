@@ -4,6 +4,15 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.1 (unreleased)
+
+Protocol 1 (unchanged).
+
+**Added**
+- `useTemplate(configPath, { variables })`: live Home Assistant template from the card's own config (request kind
+  `template`, manifest `permissions.templates`, limits `maxTemplateLength`/`maxTemplateResult`). `@homatic/testing`
+  renders a Jinja subset (`renderMockTemplate`) or takes a `templates` fixture.
+
 ## 0.2.0
 
 Protocol 1 (unchanged; every addition is new primitives, props, request kinds and manifest fields). Plugins need

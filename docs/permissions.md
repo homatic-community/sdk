@@ -17,6 +17,7 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
 | [`servicesFromConfig`](#services-from-the-card-config) | Call services named in the card config | experimental |
 | [`storage`](#storage) | Small key/value data | experimental |
 | [`history`](#history) | History, statistics and logbook of readable entities | experimental (SDK 0.2) |
+| [`templates`](#templates) | Render HA templates written in the card config | experimental (SDK 0.2.1) |
 | [`entities.domains`](#entities) | Every entity of a domain / device class | experimental (SDK 0.2) |
 | [`integrations`](#integrations) | WS requests, events and REST of a supported integration | experimental |
 | [`entities.related`](#related-entities-planned) | Entities of the same device | planned |
@@ -101,6 +102,20 @@ Lets the card read the recorded history, long-term statistics and logbook of the
 with `EDENIED`. Windows are capped at 31 days; the app downsamples and rate-limits. Shown as its own consent
 line ("past values of these entities"). Calendars need no flag but are a sensitive domain, forecasts need only
 a readable `weather` entity, and areas (`useAreas`) only reveal areas holding a readable entity.
+
+## Templates
+
+```json
+"templates": true
+```
+
+Lets the card render Home Assistant templates **that the user wrote into the card config**
+([`useTemplate`](hooks.md#usetemplate)), like template-entity-row's `state: "{{ … }}"`. The plugin passes only
+a config path (same rule as `ChildCard`), never template text, so it can't build a template that reads
+something the user didn't ask for. HA renders it with the user's access: a template may show any entity the
+user names in it, and the result is all the plugin sees. Each template is one live subscription (at most 8
+per card, rate-limited like every request); templates over 4096 characters are refused. Shown as its own
+consent line ("templates from this card's settings").
 
 ## Actions
 
