@@ -121,13 +121,13 @@
             },
             "configKeys": {
               "type": "array",
-              "maxItems": 16,
+              "maxItems": 32,
               "uniqueItems": true,
               "items": {
                 "type": "string",
-                "pattern": "^([a-z_][a-z0-9_]{0,39}|\\*)(\\[\\])?(\\.[a-z_][a-z0-9_]{0,39}(\\[\\])?){0,3}$"
+                "pattern": "^([A-Za-z_][A-Za-z0-9_]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_]{0,39}|\\*)(\\[\\])?){0,5}$"
               },
-              "description": "Config paths scanned for entity ids. Default: entity, entities[], entities[].entity, *.entity."
+              "description": "Config paths scanned for entity ids: keys (any case), `list[]`, `*` for any key, up to 6 levels. Default: entity, entities[], entities[].entity, *.entity."
             },
             "related": {
               "type": "array",
@@ -209,14 +209,14 @@
           "properties": {
             "keys": {
               "type": "array",
-              "maxItems": 8,
+              "maxItems": 24,
               "items": {
                 "type": "string",
-                "pattern": "^[a-z_][a-z0-9_.\\[\\]]{0,80}$"
+                "pattern": "^([A-Za-z_][A-Za-z0-9_]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_]{0,39}|\\*)(\\[\\])?){0,5}$"
               }
             }
           },
-          "description": "Config keys whose `domain.service` strings are also allowed (e.g. tap_action.service). Dangerous domains are never granted."
+          "description": "Config paths (same grammar as configKeys, `*` and `list[]` allowed) whose `domain.service` strings are also allowed (e.g. tap_action.perform_action). Dangerous domains are never granted."
         },
         "storage": {
           "type": "integer",

@@ -156,6 +156,8 @@ const PERIOD_SECONDS: Record<string, number> = { "5minute": 300, hour: 3600, day
 const STAT_TYPES = ["mean", "min", "max", "sum", "state", "change"];
 const DEFAULT_LAYOUT: Layout = { width: 358, viewportWidth: 390, viewportHeight: 844 };
 
+const DEFAULT_CONFIG_KEYS = ["entity", "entities[]", "entities[].entity", "*.entity"];
+
 // The app's service rules (PluginCapabilities.swift).
 const NEVER_GRANTED = ["homeassistant.", "hassio.", "shell_command.", "rest_command.", "pyscript.", "recorder.", "system_log."];
 const NEVER_FROM_CONFIG = [...NEVER_GRANTED, "notify.", "persistent_notification."];
@@ -222,12 +224,8 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
 
   // What the app would let this card read.
   const config = opts.config ?? {};
-  const configRefs = new Set<string>();
-  (function scan(v: JSONValue) {
-    if (typeof v === "string") configRefs.add(v);
-    else if (Array.isArray(v)) v.forEach(scan);
-    else if (v && typeof v === "object") Object.values(v).forEach(scan);
-  })(config);
+  // Like the app: only entity ids at the manifest's `configKeys` (or the default paths) count, nowhere else.
+  const configRefs = new Set((perms?.entities?.configKeys ?? DEFAULT_CONFIG_KEYS).flatMap((k) => scanStrings(config, k)));
   // Services the app grants this card: the manifest's (minus never-granted domains) and, with
   // `servicesFromConfig`, service names the config holds at those keys.
   const granted = new Set((perms?.services ?? []).filter((x) => !NEVER_GRANTED.some((p) => x.startsWith(p))));

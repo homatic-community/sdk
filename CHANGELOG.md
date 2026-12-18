@@ -22,7 +22,13 @@ Protocol 1 (unchanged).
 - `useUserMatch(configPath)`: which config entry names the signed-in user, plus `isAdmin` (request kind
   `user.match`), without revealing the name.
 
+**Changed**
+- Manifest `configKeys` and `servicesFromConfig.keys` take keys of any case (`groupEntity`), `*` and `list[]`, up to
+  6 levels; 32 entity paths, 24 service paths.
+
 **Fixed**
+- `@homatic/testing` grants entities only from `configKeys` (or the default paths), like the app; before, any
+  entity id anywhere in the config was readable.
 - `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,
   `notify.*` from config, …) like the app; before, config-named services were always denied.
 
