@@ -6,3 +6,4 @@ export type { HassEntity, Layout, Locale, Theme } from "./store.ts";
 export const SDK_VERSION = "0.2.0";
 export { LIMITS } from "./limits.ts";
 export * from "./shapes.ts";
+export { entityIcon, stateActive } from "./entity.ts";

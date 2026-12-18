@@ -80,8 +80,20 @@ const label = (n: TreeNode) => n.children.map((c) => String(c.props.value ?? "")
  * Whether a node takes all the space offered along an axis, like SwiftUI: a stack with a Spacer along its own axis
  * does, and so does any stack holding such a child (an HStack with a Spacer widens every VStack around it).
  */
+const WRAPPERS = ["Pressable", "ZStack", "Swipe"];
+
+/** Sizes a stack or wrapper in its parent like SwiftUI: greedy along the parent's axis grows, across it stretches. */
+function fill(e: HTMLElement, n: TreeNode, parent: string) {
+  const along = parent === "HStack" ? "HStack" : "VStack";
+  const across = along === "HStack" ? "VStack" : "HStack";
+  if (greedy(n, along)) { e.style.flex = "1 1 auto"; e.style.minWidth = "0"; }
+  if (greedy(n, across)) e.style.alignSelf = "stretch";
+}
+
 function greedy(n: TreeNode, axis: "HStack" | "VStack"): boolean {
   if (axis === "HStack" ? n.props.fillWidth === true : n.props.fillHeight === true) return true;
+  // Wrappers (a Pressable around a row, a ZStack layer) take their content's size, greedy or not.
+  if (WRAPPERS.includes(n.type)) return n.children.some((c) => greedy(c, axis));
   if (n.type !== "HStack" && n.type !== "VStack") return false;
   return n.children.some((c) => (c.type === "Spacer" && n.type === axis) || greedy(c, axis));
 }
@@ -98,10 +110,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
         ? ({ center: "center", trailing: "flex-end" } as Record<string, string>)[a ?? ""] ?? "flex-start"
         : ({ top: "flex-start", bottom: "flex-end" } as Record<string, string>)[a ?? ""] ?? "center";
       for (const c of n.children) e.append(node(c, n.type, icons, interact));
-      const along = parent === "HStack" ? "HStack" : "VStack";
-      const across = along === "HStack" ? "VStack" : "HStack";
-      if (greedy(n, along)) { e.style.flex = "1 1 auto"; e.style.minWidth = "0"; }
-      if (greedy(n, across)) e.style.alignSelf = "stretch";
+      fill(e, n, parent);
       break;
     }
     case "Text": {
@@ -170,6 +179,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       const [v, hz] = ALIGN9[str(n, "align") ?? "center"] ?? ["center", "center"];
       e.style.alignItems = v; e.style.justifyItems = hz;
       for (const c of n.children) e.append(node(c, "ZStack", icons, interact));
+      fill(e, n, parent);
       break;
     }
     case "ScrollView": {
@@ -190,6 +200,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       if (!off) e.tabIndex = 0;
       e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
       for (const c of n.children) e.append(node(c, "VStack", icons, interact));
+      fill(e, n, parent);
       if (!off && interact) {
         let timer: ReturnType<typeof setTimeout> | undefined, long = false, clicks = 0;
         e.addEventListener("pointerdown", () => {
@@ -220,6 +231,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       e = el("div", "hm-swipe hm-vstack");
       e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
       for (const c of n.children) e.append(node(c, "VStack", icons, interact));
+      fill(e, n, parent);
       if (n.props.disabled !== true && interact) {
         let start: [number, number] | undefined;
         e.addEventListener("pointerdown", (ev) => { start = [ev.clientX, ev.clientY]; });

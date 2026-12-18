@@ -17,6 +17,8 @@ Protocol 1 (unchanged).
   by the app like in an entities card.
 - `useLayout()`: the card's width and the window size (state patch `layout`; `@homatic/testing` `layout` option
   and `setLayout()`; the storybook width switch sets it).
+- `entityIcon(entity)` and `stateActive(entity)`: Home Assistant's default icon (domain, device class, state) and
+  "on" look, so plugins don't each keep their own icon table.
 - `useUserMatch(configPath)`: which config entry names the signed-in user, plus `isAdmin` (request kind
   `user.match`), without revealing the name.
 

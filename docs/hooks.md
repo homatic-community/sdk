@@ -251,6 +251,18 @@ const now = useNow(60_000);   // epoch ms
 The current time, updated every `intervalMs` (at least 1000), aligned to whole intervals, so a minute clock
 flips on the minute. In `@homatic/testing` the clock is pinned (`now` option, `advance(ms)`).
 
+## Entity helpers
+
+```ts
+import { entityIcon, stateActive } from "@homatic/sdk";
+<Icon name={entityIcon(e)} color={stateActive(e) ? "on" : "secondary"} />
+```
+
+Plain functions (SDK 0.2.1), not hooks. `entityIcon(e)`: the entity's `icon` attribute, else Home Assistant's
+default for its domain, device class and state (an open door, a battery at 40 %, a light that is off).
+`stateActive(e)`: whether HA would draw it as on (lights on, covers open, media playing, climate not off…);
+sensors and other value entities never are.
+
 ## Not available yet
 
 `useRelatedEntity`, `useLocalization`: **planned**.
