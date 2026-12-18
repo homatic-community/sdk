@@ -13,6 +13,10 @@ Protocol 1 (unchanged).
   `template`, manifest `permissions.templates`, limits `maxTemplateLength`/`maxTemplateResult`). `@homatic/testing`
   renders a Jinja subset (`renderMockTemplate`) or takes a `templates` fixture.
 
+**Fixed**
+- `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,
+  `notify.*` from config, …) like the app; before, config-named services were always denied.
+
 ## 0.2.0
 
 Protocol 1 (unchanged; every addition is new primitives, props, request kinds and manifest fields). Plugins need

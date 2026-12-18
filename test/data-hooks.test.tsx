@@ -94,6 +94,25 @@ describe("data hooks", () => {
     expect(() => r("{% for x in y %}{% endfor %}")).toThrow(/not supported/);
   });
 
+  it("servicesFromConfig grants config-named services like the app, never homeassistant.* or locks", async () => {
+    const codes: string[] = [];
+    function C() {
+      const run = useAction();
+      const acts: ActionConfig[] = [
+        { action: "perform-action", perform_action: "light.turn_on" },
+        { action: "perform-action", perform_action: "notify.mobile" },
+        { action: "perform-action", perform_action: "lock.unlock" },
+        { action: "perform-action", perform_action: "homeassistant.restart" },
+        { action: "perform-action", perform_action: "switch.turn_on" },
+      ];
+      return <VStack>{acts.map((a, i) => <Button key={i} onPress={() => run(a).then(() => { codes.push("ok"); }, (e: HomaticError) => { codes.push(e.code); })}>{String(i)}</Button>)}</VStack>;
+    }
+    const config = { buttons: [{ service: "light.turn_on" }, { service: "notify.mobile" }, { service: "lock.unlock" }], tap: "homeassistant.restart" };
+    const r = await render(C, { config, manifest: { permissions: { services: ["homeassistant.restart"], servicesFromConfig: { keys: ["buttons[].service", "tap"] } } } });
+    for (const b of r.findAll("Button")) await r.press(b);
+    expect(codes).toEqual(["ok", "EDENIED", "EDENIED", "EDENIED", "EDENIED"]);
+  });
+
   it("useCalendarEvents needs the calendar sensitive domain", async () => {
     function C() {
       const c = useCalendarEvents("calendar.family", { days: 7 });

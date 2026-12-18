@@ -23,6 +23,8 @@ export interface MockPermissions {
   integrations?: string[];
   /** `history`, `statistics` and `logbook` requests. */
   history?: boolean;
+  /** Config keys whose `domain.service` strings are also allowed (like the app: never homeassistant.*, notify.*, …). */
+  servicesFromConfig?: { keys: string[] };
   /** `useTemplate`: render templates from the card config. */
   templates?: boolean;
   entities?: {
@@ -146,6 +148,28 @@ function toEntity(id: string, e: string | Partial<HassEntity>): HassEntity {
 
 const PERIOD_SECONDS: Record<string, number> = { "5minute": 300, hour: 3600, day: 86400, week: 604800, month: 2592000 };
 const STAT_TYPES = ["mean", "min", "max", "sum", "state", "change"];
+// The app's service rules (PluginCapabilities.swift).
+const NEVER_GRANTED = ["homeassistant.", "hassio.", "shell_command.", "rest_command.", "pyscript.", "recorder.", "system_log."];
+const NEVER_FROM_CONFIG = [...NEVER_GRANTED, "notify.", "persistent_notification."];
+const NEVER_FROM_CONFIG_EXACT = ["script.turn_on", "automation.trigger", "automation.turn_on"];
+
+/** Strings at a manifest config path (`a.b`, `list[]`, `*`), like the app's scan. */
+function scanStrings(config: JSONValue, path: string): string[] {
+  let cur: JSONValue[] = [config];
+  for (const seg of path.split(".")) {
+    const list = seg.endsWith("[]");
+    const key = list ? seg.slice(0, -2) : seg;
+    const next: JSONValue[] = [];
+    for (const c of cur) {
+      if (!c || typeof c !== "object" || Array.isArray(c)) continue;
+      const values = key === "*" ? Object.values(c) : Object.hasOwn(c, key) ? [c[key]] : [];
+      for (const v of values) if (list) { if (Array.isArray(v)) next.push(...v); } else next.push(v);
+    }
+    cur = next;
+  }
+  return cur.flatMap((v) => typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+}
+
 const FORECAST_TYPES = ["daily", "hourly", "twice_daily"];
 
 /** Evenly spaced points, first and last kept (the app downsamples the same way). */
@@ -196,6 +220,17 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     else if (Array.isArray(v)) v.forEach(scan);
     else if (v && typeof v === "object") Object.values(v).forEach(scan);
   })(config);
+  // Services the app grants this card: the manifest's (minus never-granted domains) and, with
+  // `servicesFromConfig`, service names the config holds at those keys.
+  const granted = new Set((perms?.services ?? []).filter((x) => !NEVER_GRANTED.some((p) => x.startsWith(p))));
+  for (const k of perms?.servicesFromConfig?.keys ?? []) {
+    for (const x of scanStrings(config, k)) {
+      if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/.test(x) || NEVER_FROM_CONFIG.some((p) => x.startsWith(p)) || NEVER_FROM_CONFIG_EXACT.includes(x)) continue;
+      const d = x.split(".")[0];
+      if (((SENSITIVE_DOMAINS as readonly string[]).includes(d)) && !(perms?.services ?? []).includes(x)) continue;
+      granted.add(x);
+    }
+  }
   const strict = !!perms?.entities && !(perms.integrations ?? []).length;
   function grantable(e: HassEntity): boolean {
     const domain = e.entity_id.split(".")[0];
@@ -253,7 +288,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
   };
   function service(name: string, data: Record<string, JSONValue>, target: JSONValue | undefined) {
     if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/.test(name)) fail("EINVALID");
-    if (perms && !(perms.services ?? []).includes(name)) fail("EDENIED");
+    if (perms && !granted.has(name)) fail("EDENIED");
     if (opts.serviceError) throw new HomaticError(opts.serviceError);
     const [domain, svc] = name.split(".");
     calls.push({ domain, service: svc, data, target });
@@ -267,7 +302,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       switch (kind) {
         case "service": {
           const name = `${p.domain}.${p.service}`;
-          if (perms && !(perms.services ?? []).includes(name)) throw new HomaticError("EDENIED");
+          if (perms && !granted.has(name)) throw new HomaticError("EDENIED");
           if (opts.serviceError) throw new HomaticError(opts.serviceError);
           calls.push({ domain: String(p.domain), service: String(p.service), data: (p.data ?? {}) as Record<string, JSONValue>, target: p.target });
           return null;
