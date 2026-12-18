@@ -84,6 +84,11 @@ const WRAPPERS = ["Pressable", "ZStack", "Swipe"];
 
 /** Sizes a stack or wrapper in its parent like SwiftUI: greedy along the parent's axis grows, across it stretches. */
 function fill(e: HTMLElement, n: TreeNode, parent: string) {
+  if (parent === "ZStack") {
+    if (greedy(n, "HStack")) e.style.justifySelf = "stretch";
+    if (greedy(n, "VStack")) e.style.alignSelf = "stretch";
+    return;
+  }
   const along = parent === "HStack" ? "HStack" : "VStack";
   const across = along === "HStack" ? "VStack" : "HStack";
   if (greedy(n, along)) { e.style.flex = "1 1 auto"; e.style.minWidth = "0"; }
@@ -464,8 +469,15 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
   const w = num(n, "width"), ht = num(n, "height");
   if (w !== undefined) { e.style.width = `${w}px`; e.style.flex = "none"; }
   if (ht !== undefined) e.style.height = `${ht}px`;
-  if (n.props.fillWidth === true) { e.style.alignSelf = parent === "HStack" ? "" : "stretch"; if (parent === "HStack") e.style.flex = "1 1 0"; }
-  if (n.props.fillHeight === true) { e.style.alignSelf = parent === "HStack" ? "stretch" : e.style.alignSelf; if (parent !== "HStack") e.style.flex = "1 1 0"; }
+  if (n.props.fillWidth === true) {
+    // In a ZStack (a grid) a layer stretches with justify-self; in stacks along or across the flex axis.
+    if (parent === "ZStack") e.style.justifySelf = "stretch";
+    else { e.style.alignSelf = parent === "HStack" ? "" : "stretch"; if (parent === "HStack") e.style.flex = "1 1 0"; }
+  }
+  if (n.props.fillHeight === true) {
+    if (parent === "ZStack") e.style.alignSelf = "stretch";
+    else { e.style.alignSelf = parent === "HStack" ? "stretch" : e.style.alignSelf; if (parent !== "HStack") e.style.flex = "1 1 0"; }
+  }
   const ox = num(n, "offsetX") ?? 0, oy = num(n, "offsetY") ?? 0;
   if (ox || oy) e.style.transform = `translate(${ox}px, ${oy}px)`;
   const op = num(n, "opacity");
