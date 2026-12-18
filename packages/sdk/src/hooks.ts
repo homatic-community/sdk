@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toHomaticError, type HomaticError, type JSONValue, type RequestKind } from "./bridge.ts";
 import { useRoot } from "./context.ts";
-import type { HassEntity, Locale, Theme } from "./store.ts";
+import type { HassEntity, Layout, Locale, Theme } from "./store.ts";
 
 /** The card's Lovelace config, as written in the dashboard YAML. */
 export function useConfig<T extends Record<string, JSONValue> = Record<string, JSONValue>>(): T {
@@ -81,6 +81,33 @@ export function useTheme(): Theme {
 export function useLocale(): Locale {
   const { store } = useRoot();
   return useSyncExternalStore(store.subscribe, () => store.locale);
+}
+
+/**
+ * The card's width and the app window's size in points (SDK 0.2.1), for layouts that depend on space: a carousel
+ * showing as many cards as fit, CSS `@media` rules in a config, hiding a value on narrow rows. Re-renders when
+ * the size changes (rotation, iPad split view). Older apps report an iPhone-sized default.
+ */
+export function useLayout(): Layout {
+  const { store } = useRoot();
+  return useSyncExternalStore(store.subscribe, () => store.layout);
+}
+
+export interface UserMatch {
+  /** The key or list item at the config path equal to the signed-in user's display name or id; null when none. */
+  match: string | null;
+  /** Whether the user is an administrator. */
+  isAdmin: boolean;
+}
+
+/**
+ * Which entry of the card's own config names the signed-in user (SDK 0.2.1): `configPath` points at a map
+ * (`states`: its keys), a list of strings, or a string. The plugin learns only which of the user's own entries
+ * matched, never the name, so per-user cards (state-switch `entity: user`, expander `show-button-users`) work
+ * without exposing who is signed in. `data` is undefined while loading.
+ */
+export function useUserMatch(configPath: string | undefined | null): RequestState<UserMatch> {
+  return useHostRequest("user.match", typeof configPath === "string" && configPath ? { configPath } : null);
 }
 
 export interface RequestState<T> {

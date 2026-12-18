@@ -146,6 +146,8 @@ function countUnder(v: PropValue, key: string): number {
   return n;
 }
 
+const FORBIDDEN_KEYS = ["__proto__", "constructor", "prototype"];
+
 /**
  * The subtree of `config` at a ChildCard `configPath` (`cards[2]`, `card`, `sections[0].cards[1]`), or undefined
  * when the path is malformed or leads nowhere. The host renders only a card object (one with a string `type`)
@@ -154,13 +156,14 @@ function countUnder(v: PropValue, key: string): number {
 export function resolveConfigPath(config: unknown, path: string): unknown {
   if (!matches(CONFIG_PATH_PATTERN, path)) return undefined;
   let cur: unknown = config;
-  for (const m of path.matchAll(/([A-Za-z_][A-Za-z0-9_]*)|\[([0-9]+)\]/g)) {
-    if (m[1] !== undefined) {
-      if (typeof cur !== "object" || cur === null || Array.isArray(cur) || !Object.hasOwn(cur, m[1])) return undefined;
-      cur = (cur as Record<string, unknown>)[m[1]];
+  for (const m of path.matchAll(/\["([^"\\]+)"\]|([A-Za-z_][A-Za-z0-9_]*)|\[([0-9]+)\]/g)) {
+    const key = m[1] ?? m[2];
+    if (key !== undefined) {
+      if (FORBIDDEN_KEYS.includes(key) || typeof cur !== "object" || cur === null || Array.isArray(cur) || !Object.hasOwn(cur, key)) return undefined;
+      cur = (cur as Record<string, unknown>)[key];
     } else {
       if (!Array.isArray(cur)) return undefined;
-      cur = cur[Number(m[2])];
+      cur = cur[Number(m[3])];
     }
   }
   return cur;
@@ -172,6 +175,15 @@ export function childCardConfig(config: unknown, path: string): Record<string, u
   return typeof c === "object" && c !== null && !Array.isArray(c) && typeof (c as { type?: unknown }).type === "string"
     ? (c as Record<string, unknown>)
     : undefined;
+}
+
+/** The entities-card row a `ChildCard as="row"` shows: an entity id string, or an object with `entity` or `type`. */
+export function childRowConfig(config: unknown, path: string): string | Record<string, unknown> | undefined {
+  const c = resolveConfigPath(config, path);
+  if (typeof c === "string") return /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/.test(c) ? c : undefined;
+  if (typeof c !== "object" || c === null || Array.isArray(c)) return undefined;
+  const o = c as Record<string, unknown>;
+  return typeof o.entity === "string" || typeof o.type === "string" ? o : undefined;
 }
 
 /** Applies op batches like the app does (and throws a `SchemaError` where the app would reject the batch). */

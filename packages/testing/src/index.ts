@@ -1,13 +1,13 @@
 import { createElement, type ComponentType } from "react";
 import { createRenderer, isCallbackRef } from "@homatic/renderer";
-import { LIMITS, type ActionConfig, type Area, type CalendarEvent, type Floor, type ForecastItem, type HassEntity, type HistoryPoint, type HostBridge, type JSONValue, type LogbookEntry, type RequestKind, type StatisticsPeriod, type StatisticsRow } from "@homatic/sdk";
+import { LIMITS, type Layout, type ActionConfig, type Area, type CalendarEvent, type Floor, type ForecastItem, type HassEntity, type HistoryPoint, type HostBridge, type JSONValue, type LogbookEntry, type RequestKind, type StatisticsPeriod, type StatisticsRow } from "@homatic/sdk";
 import { HomaticError, RootContext, RootStore, SharedStorage } from "@homatic/sdk/internal";
-import { OpTree, SchemaError, checkProps, childCardConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode } from "./tree.ts";
+import { OpTree, SchemaError, checkProps, childCardConfig, childRowConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode } from "./tree.ts";
 import { MOCK_NOW, startOfDay } from "./mock/core.ts";
 import { renderMockTemplate } from "./template.ts";
 import type { CalendarFixture, ForecastFixture, HistoryFixture, LogbookFixture, StatisticsFixture } from "./mock/data.ts";
 
-export { OpTree, SchemaError, checkProps, childCardConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode };
+export { OpTree, SchemaError, checkProps, childCardConfig, childRowConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode };
 export { mock } from "./mock/index.ts";
 export { renderMockTemplate };
 export type * from "./mock/index.ts";
@@ -86,6 +86,10 @@ export interface RenderOptions {
    * subset itself (`renderMockTemplate`), reading every fixture entity like HA would.
    */
   templates?: Record<string, string> | ((template: string, variables: Record<string, JSONValue>) => string | undefined);
+  /** `useLayout`: the card's width and the screen size in points (default: an iPhone, 358 wide card in 390×844). */
+  layout?: Partial<Layout>;
+  /** The signed-in user for `useUserMatch` (default `{ id: "u1", name: "Anna", isAdmin: true }`). */
+  user?: { id?: string; name?: string; isAdmin?: boolean };
   /** What the app would show for a `ChildCard` at a config path (see `Rendered.childCard`). */
   childCards?: Record<string, string>;
   /** Called after every commit the tree accepted, and once with the error when one is rejected (storybook). */
@@ -127,6 +131,8 @@ export interface Rendered {
   /** The config subtree a ChildCard node shows and what the app renders for it (the `childCards` fixture). */
   childCard(n: TreeNode): { path: string; card: Record<string, JSONValue>; text: string };
   setEntity(id: string, e: string | Partial<HassEntity>): Promise<void>;
+  /** Resizes the card / screen (`useLayout`), like rotating the phone or a wider dashboard column. */
+  setLayout(l: Partial<Layout>): Promise<void>;
   /** Delivers an event to subscriptions of `profile`/`eventType`. */
   emit(profile: string, eventType: string, data: JSONValue): Promise<void>;
   /** Lets pending promises and effects run. */
@@ -148,6 +154,8 @@ function toEntity(id: string, e: string | Partial<HassEntity>): HassEntity {
 
 const PERIOD_SECONDS: Record<string, number> = { "5minute": 300, hour: 3600, day: 86400, week: 604800, month: 2592000 };
 const STAT_TYPES = ["mean", "min", "max", "sum", "state", "change"];
+const DEFAULT_LAYOUT: Layout = { width: 358, viewportWidth: 390, viewportHeight: 844 };
+
 // The app's service rules (PluginCapabilities.swift).
 const NEVER_GRANTED = ["homeassistant.", "hassio.", "shell_command.", "rest_command.", "pyscript.", "recorder.", "system_log."];
 const NEVER_FROM_CONFIG = [...NEVER_GRANTED, "notify.", "persistent_notification."];
@@ -392,6 +400,15 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
           setTimeout(() => { if (subs.has(sid)) { emitTemplate(sid); renderer.flush(); } }, 0);
           return { subscription: sid };
         }
+        case "user.match": {
+          if (typeof p.configPath !== "string") fail("EINVALID");
+          const v = resolveConfigPath(config, p.configPath as string);
+          const keys = typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string")
+            : v && typeof v === "object" ? Object.keys(v) : fail("EINVALID");
+          const u = { id: "u1", name: "Anna", isAdmin: true, ...(opts.user ?? {}) };
+          const match = keys.find((k) => k === u.name || k === u.id) ?? null;
+          return { match, isAdmin: u.isAdmin } as JSONValue;
+        }
         case "calendar": {
           if (perms && !(perms.entities?.sensitiveDomains ?? []).includes("calendar")) fail("EDENIED");
           const list = ids(p.entity_ids, LIMITS.maxHistoryEntities);
@@ -475,7 +492,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     }
     store.emit(sid, { result: result.slice(0, LIMITS.maxTemplateResult) });
   }
-  store.apply({ config, entities, theme: opts.theme ?? { colorScheme: "light" }, locale: opts.locale ?? { language: "en", uses24h: true }, epoch: 1 });
+  store.apply({ layout: { ...DEFAULT_LAYOUT, ...(opts.layout ?? {}) }, config, entities, theme: opts.theme ?? { colorScheme: "light" }, locale: opts.locale ?? { language: "en", uses24h: true }, epoch: 1 });
   const root = { rootId: 1, bridge, store };
   renderer.render(1, createElement(RootContext.Provider, { value: root }, createElement(Component)));
 
@@ -539,9 +556,20 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     childCard(n) {
       const path = n.props.configPath;
       if (typeof path !== "string") throw new Error(`${n.type} has no configPath`);
+      if (n.props.as === "row") {
+        const row = childRowConfig(config, path) as string | Record<string, JSONValue> | undefined;
+        if (!row) throw new Error(`configPath "${path}" is not an entities row in the config`);
+        const card = typeof row === "string" ? { entity: row } : row;
+        return { path, card, text: opts.childCards?.[path] ?? `[row ${String(card.type ?? card.entity)}]` };
+      }
       const card = childCardConfig(config, path) as Record<string, JSONValue> | undefined;
       if (!card) throw new Error(`configPath "${path}" is not a card in the config`);
       return { path, card, text: opts.childCards?.[path] ?? `[${String(card.type)}]` };
+    },
+    async setLayout(l) {
+      store.apply({ layout: { ...store.layout, ...l } });
+      renderer.flush();
+      await settle();
     },
     async setEntity(id, e) {
       const x = toEntity(id, e);

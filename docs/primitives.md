@@ -617,11 +617,12 @@ A host sheet with its children as content while `presented`. The host only opens
 
 Status: **experimental** · since SDK 0.2 · children: none
 
-A card from the plugin's **own** config (e.g. `cards[2]`), rendered natively by the host with that card's own permissions. Plugins pick a config subtree; they can't build new cards.
+A card from the plugin's **own** config (e.g. `cards[2]`), rendered natively by the host with that card's own permissions. Plugins pick a config subtree; they can't build new cards. With `as: "row"` (0.2.1) the subtree is an entities-card row instead: an entity id, `{entity, …}` or a row `{type, …}`.
 
 | Prop | Type | Meaning |
 | --- | --- | --- |
-| `configPath` | string (≤ 128, `^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z_][A-Za-z0-9_]{0,63}|\[[0-9]{1,3}\])*$`) | Path into the card config, e.g. `cards[2]` or `card`. |
+| `configPath` | string (≤ 256, `^([A-Za-z_][A-Za-z0-9_]{0,63}|\["[^"\\]{1,64}"\])(\.[A-Za-z_][A-Za-z0-9_]{0,63}|\[[0-9]{1,3}\]|\["[^"\\]{1,64}"\])*$`) | Path into the card config, e.g. `cards[2]`, `card` or `states["Not home"]`. |
+| `as` | `"card"` \| `"row"` | What the subtree is: a card (default) or an entities-card row (0.2.1). |
 | `padding` | number (0–32) | Inner padding on all sides, in points. |
 | `background` | colour or `"none"` | Background fill, drawn at `backgroundOpacity`. |
 | `backgroundOpacity` | number (0–1) | Opacity of the background fill (default 0.15). |

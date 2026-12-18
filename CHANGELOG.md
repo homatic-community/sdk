@@ -12,6 +12,13 @@ Protocol 1 (unchanged).
 - `useTemplate(configPath, { variables })`: live Home Assistant template from the card's own config (request kind
   `template`, manifest `permissions.templates`, limits `maxTemplateLength`/`maxTemplateResult`). `@homatic/testing`
   renders a Jinja subset (`renderMockTemplate`) or takes a `templates` fixture.
+- Config paths (`ChildCard.configPath`, `useTemplate`) take quoted keys: `states["Not home"]`, `["title-card"]`.
+- `ChildCard as="row"`: an entities-card row from the config (an entity id, `{entity, …}` or `{type, …}`), drawn
+  by the app like in an entities card.
+- `useLayout()`: the card's width and the window size (state patch `layout`; `@homatic/testing` `layout` option
+  and `setLayout()`; the storybook width switch sets it).
+- `useUserMatch(configPath)`: which config entry names the signed-in user, plus `isAdmin` (request kind
+  `user.match`), without revealing the name.
 
 **Fixed**
 - `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,

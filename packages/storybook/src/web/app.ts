@@ -164,6 +164,8 @@ export function start(plugins: StorybookPlugin[], icons: IconPaths) {
       manifest: p.manifest,
       ...opts,
       theme: { colorScheme: settings.scheme },
+      // The frame is the card's width; a story's own `layout` wins.
+      layout: { width: settings.width - 32, viewportWidth: settings.width, viewportHeight: 844, ...(opts.layout ?? {}) },
       ...(settings.locale !== "story" ? { locale: { language: settings.locale, uses24h: true } } : {}),
       onCommit: (_t, e) => { if (e && !error) error = e; paint(); },
     };

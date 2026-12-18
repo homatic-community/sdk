@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createElement, useState } from "react";
-import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, useTemplate, type ActionConfig, type JSONValue } from "@homatic/sdk";
+import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, useTemplate, useLayout, useUserMatch, type ActionConfig, type JSONValue } from "@homatic/sdk";
 import { mock, render, renderMockTemplate } from "@homatic/testing";
 
 const H = 3600_000;
@@ -111,6 +111,36 @@ describe("data hooks", () => {
     const r = await render(C, { config, manifest: { permissions: { services: ["homeassistant.restart"], servicesFromConfig: { keys: ["buttons[].service", "tap"] } } } });
     for (const b of r.findAll("Button")) await r.press(b);
     expect(codes).toEqual(["ok", "EDENIED", "EDENIED", "EDENIED", "EDENIED"]);
+  });
+
+  it("useTemplate takes quoted config keys", async () => {
+    function C() { const t = useTemplate('states["Not home"]'); return <Text>{t.result ?? t.error?.code ?? "…"}</Text>; }
+    const r = await render(C, { config: { states: { "Not home": "{{ 1 + 1 }}" } }, manifest: { permissions: { templates: true } } });
+    expect(r.text()).toBe("2");
+  });
+
+  it("useLayout reports the card and window size and follows changes", async () => {
+    function C() { const l = useLayout(); return <Text>{`${l.width} ${l.viewportWidth}x${l.viewportHeight}`}</Text>; }
+    const r = await render(C);
+    expect(r.text()).toBe("358 390x844");
+    await r.setLayout({ width: 600, viewportWidth: 1024 });
+    expect(r.text()).toBe("600 1024x844");
+    expect((await render(C, { layout: { width: 200 } })).text()).toBe("200 390x844");
+  });
+
+  it("useUserMatch says which config entry names the user, never the name", async () => {
+    function C({ path }: { path: string }) {
+      const u = useUserMatch(path);
+      return <Text>{u.error ? u.error.code : u.data ? `${u.data.match} ${u.data.isAdmin}` : "…"}</Text>;
+    }
+    const config = { states: { Anna: { type: "a" }, Bob: { type: "b" } }, users: ["u2", "Bob"], one: "Anna", n: 3 };
+    const at = (path: string, user?: { id?: string; name?: string; isAdmin?: boolean }) => render(() => <C path={path} />, { config, user });
+    expect((await at("states")).text()).toBe("Anna true");
+    expect((await at("states", { name: "Bob", isAdmin: false })).text()).toBe("Bob false");
+    expect((await at("users", { id: "u2", name: "Cecil" })).text()).toBe("u2 true");
+    expect((await at("users")).text()).toBe("null true");
+    expect((await at("one")).text()).toBe("Anna true");
+    expect((await at("n")).text()).toBe("EINVALID");
   });
 
   it("useCalendarEvents needs the calendar sensitive domain", async () => {

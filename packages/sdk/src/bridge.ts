@@ -25,6 +25,8 @@ export type RequestKind =
   | "forecast"
   /** `{configPath, variables?}` → `{subscription}`; `{result}` or `{error}` arrive as events (needs `permissions.templates`) */
   | "template"
+  /** `{configPath}` → `{match, isAdmin}`: which config entry names the signed-in user */
+  | "user.match"
   /** `{entity_ids, days | start+end}` → `CalendarEvent[]` sorted by start (calendar is a sensitive domain) */
   | "calendar"
   /** `{action, entity_id?}` → `null`; a Lovelace action config, checked like the app's own tap actions */

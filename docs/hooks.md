@@ -174,6 +174,29 @@ never sends template text; needs `permissions.templates` and counts as one subsc
 at the path or over 4096 characters; `EFAILED`: HA couldn't render it. In `@homatic/testing` a Jinja subset
 renders against the fixture entities (`renderMockTemplate`); give anything else a `templates` fixture.
 
+## useLayout
+
+```ts
+const { width, viewportWidth, viewportHeight } = useLayout();
+```
+
+The card's width and the app window's size in points (SDK 0.2.1). Re-renders on rotation, iPad split view or a
+wider dashboard column. For layouts that depend on space: a carousel showing as many cards as fit, a config's
+CSS `@media (min-width: …)` rules, hiding a value on narrow rows. Older apps report an iPhone-sized default
+(358 in 390×844). In `@homatic/testing`: the `layout` option and `setLayout()`.
+
+## useUserMatch
+
+```ts
+const { data } = useUserMatch("states");   // data: { match: "Anna" | null, isAdmin: boolean }
+```
+
+Which entry of the card's **own config** names the signed-in user (SDK 0.2.1): `configPath` points at a map
+(its keys are compared), a list of strings, or a string; an entry matches the user's display name or user id.
+The plugin learns only which of the entries the user wrote matched, and whether the user is an administrator,
+never the name itself. For per-user cards like state-switch `entity: user`. `EINVALID`: nothing usable at the
+path. In `@homatic/testing`: the `user` option (default `{ id: "u1", name: "Anna", isAdmin: true }`).
+
 ## useCalendarEvents
 
 ```ts

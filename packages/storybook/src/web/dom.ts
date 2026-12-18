@@ -407,7 +407,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
     }
     case "ChildCard": {
       e = el("div", "hm-childcard");
-      e.textContent = `Card from config: ${str(n, "configPath") ?? "?"}`;
+      e.textContent = `${str(n, "as") === "row" ? "Row" : "Card"} from config: ${str(n, "configPath") ?? "?"}`;
       break;
     }
     default:

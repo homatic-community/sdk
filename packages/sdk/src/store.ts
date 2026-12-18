@@ -21,6 +21,13 @@ export interface Locale {
   uses24h: boolean;
 }
 
+/** Sizes in points: the card's own width, and the app window (the phone's screen, or the iPad window). */
+export interface Layout {
+  width: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
 /** What the host pushes into a root: a full snapshot on mount, then patches. */
 export interface StatePatch {
   config?: Record<string, JSONValue>;
@@ -28,6 +35,8 @@ export interface StatePatch {
   entities?: Record<string, HassEntity | null>;
   theme?: Theme;
   locale?: Locale;
+  /** The card's width and the window size (SDK 0.2.1); the host resends it when either changes. */
+  layout?: Layout;
   /** Bumped by the host on every reconnect; `useRequest` refetches. */
   epoch?: number;
 }
@@ -54,6 +63,8 @@ export class RootStore {
   entities: Record<string, HassEntity> = {};
   theme: Theme = { colorScheme: "light" };
   locale: Locale = { language: "en", uses24h: true };
+  /** Hosts older than 0.2.1 send none: an iPhone-sized default. */
+  layout: Layout = { width: 358, viewportWidth: 390, viewportHeight: 844 };
   epoch = 0;
   /** Wall clock in epoch ms (`useNow`); `@homatic/testing` pins it. */
   clock: () => number = () => Date.now();
@@ -66,6 +77,7 @@ export class RootStore {
     if (p.config) this.config = p.config;
     if (p.theme) this.theme = p.theme;
     if (p.locale) this.locale = p.locale;
+    if (p.layout) this.layout = p.layout;
     if (p.epoch !== undefined) this.epoch = p.epoch;
     if (p.entities) {
       const next = { ...this.entities };

@@ -5,8 +5,9 @@ import {
   arcPath, forceLayout, polylinePath, ringSegments, sankeyLayout,
 } from "@homatic/sdk";
 import { PLANNED_PRIMITIVES, PRIMITIVES } from "@homatic/sdk/internal";
+import type { JSONValue } from "@homatic/sdk";
 import { SchemaError, checkProps, render } from "@homatic/testing";
-import { childCardConfig, isColor, resolveConfigPath } from "../packages/testing/src/tree.ts";
+import { childCardConfig, childRowConfig, isColor, resolveConfigPath } from "../packages/testing/src/tree.ts";
 
 const gen = "../scripts/gen-schemas.mjs";
 
@@ -121,6 +122,29 @@ describe("0.2 primitives", () => {
     expect(resolveConfigPath(config, "constructor")).toBeUndefined();
     expect(resolveConfigPath(config, "__proto__")).toBeUndefined();
     expect(resolveConfigPath(config, "type")).toBe("custom:x");
+  });
+
+  it("configPath quotes keys that aren't identifiers (0.2.1)", () => {
+    for (const ok of ['states["Not home"]', '["title-card"]', '["title-card"].cards[0]', 'states["on"].card']) expect(checkProps("ChildCard", { configPath: ok }), ok).toBeUndefined();
+    for (const bad of ['states[""]', 'states["a\\"b"]', "states['x']", 'states["x"', '["__proto__"]x']) expect(checkProps("ChildCard", { configPath: bad }), bad).toMatch(/pattern/);
+    const config = { states: { "Not home": { type: "markdown" }, "2": { type: "x" } }, "title-card": { type: "tile" } };
+    expect(childCardConfig(config, 'states["Not home"]')).toEqual({ type: "markdown" });
+    expect(childCardConfig(config, 'states["2"]')).toEqual({ type: "x" });
+    expect(childCardConfig(config, '["title-card"]')).toEqual({ type: "tile" });
+    expect(resolveConfigPath(config, '["__proto__"]')).toBeUndefined();
+  });
+
+  it("ChildCard as=row shows an entities row from the config (0.2.1)", async () => {
+    const config: Record<string, JSONValue> = { entities: ["light.a", { entity: "light.b", name: "B" }, { type: "divider" }, { name: "nothing" }, "not an id"] };
+    function C({ i }: { i: number }) { return createElement("ChildCard", { configPath: `entities[${i}]`, as: "row" }); }
+    const row = async (i: number) => { const r = await render(() => createElement(C, { i }), { config }); return r.childCard(r.find("ChildCard")); };
+    expect(await row(0)).toEqual({ path: "entities[0]", card: { entity: "light.a" }, text: "[row light.a]" });
+    expect((await row(1)).card).toEqual({ entity: "light.b", name: "B" });
+    expect((await row(2)).text).toBe("[row divider]");
+    await expect(row(3)).rejects.toThrow(/not an entities row/);
+    await expect(row(4)).rejects.toThrow(/not an entities row/);
+    expect(childRowConfig(config, "entities[0]")).toBe("light.a");
+    expect(checkProps("ChildCard", { configPath: "x", as: "grid" })).toMatch(/grid/);
   });
 
   it("Modal, Pressable and Swipe take nodes; leaf primitives take no children", async () => {

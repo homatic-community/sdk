@@ -69,8 +69,11 @@ const ALIGN9 = ["topLeading", "top", "topTrailing", "leading", "center", "traili
 
 /** The SVG path commands `Path` accepts (absolute and relative M/L/H/V/C/Q/A/Z), numbers and separators. */
 export const PATH_D_PATTERN = "^[MLHVCQAZmlhvcqaz0-9eE.,+\\- \\n]*$";
-/** `ChildCard.configPath`: a key, then `.key` / `[index]` steps, into the plugin's own card config. */
-export const CONFIG_PATH_PATTERN = "^[A-Za-z_][A-Za-z0-9_]{0,63}(\\.[A-Za-z_][A-Za-z0-9_]{0,63}|\\[[0-9]{1,3}\\])*$";
+/**
+ * `ChildCard.configPath` / `useTemplate`: a key, then `.key` / `[index]` steps, into the plugin's own card config.
+ * Keys that aren't identifiers (`Not home`, `title-card`) go in quotes: `states["Not home"]`, `["title-card"]`.
+ */
+export const CONFIG_PATH_PATTERN = "^([A-Za-z_][A-Za-z0-9_]{0,63}|\\[\"[^\"\\\\]{1,64}\"\\])(\\.[A-Za-z_][A-Za-z0-9_]{0,63}|\\[[0-9]{1,3}\\]|\\[\"[^\"\\\\]{1,64}\"\\])*$";
 
 export const PRIMITIVES = {
   VStack: {
@@ -370,10 +373,11 @@ export const PRIMITIVES = {
   },
   ChildCard: {
     status: "experimental", since: "0.2",
-    doc: "A card from the plugin's **own** config (e.g. `cards[2]`), rendered natively by the host with that card's own permissions. Plugins pick a config subtree; they can't build new cards.",
+    doc: "A card from the plugin's **own** config (e.g. `cards[2]`), rendered natively by the host with that card's own permissions. Plugins pick a config subtree; they can't build new cards. With `as: \"row\"` (0.2.1) the subtree is an entities-card row instead: an entity id, `{entity, …}` or a row `{type, …}`.",
     children: "none",
     props: {
-      configPath: { kind: "string", maxLength: 128, pattern: CONFIG_PATH_PATTERN, doc: "Path into the card config, e.g. `cards[2]` or `card`." },
+      configPath: { kind: "string", maxLength: 256, pattern: CONFIG_PATH_PATTERN, doc: "Path into the card config, e.g. `cards[2]`, `card` or `states[\"Not home\"]`." },
+      as: { kind: "enum", values: ["card", "row"], doc: "What the subtree is: a card (default) or an entities-card row (0.2.1)." },
       ...style,
     },
   },
