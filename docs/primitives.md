@@ -375,7 +375,7 @@ A native-owned slider: the host moves it under the finger, calls `onChange` thro
 | `color` | colour | Fill colour of the active track. |
 | `trackStyle` | `"plain"` \| `"colorTemperature"` \| `"hue"` \| `"brightness"` \| `"gradient"` | Track drawing: plain, a light preset, or `gradient`. |
 | `gradient` | data `colour[≤8]` (≤ 512 B) | Colours of the `gradient` track, start to end. |
-| `thickness` | number (2–240) | Track thickness, in points (tall sliders as in bubble-card; up to a whole card's height, 0.2.1). |
+| `thickness` | number (2–480) | Track thickness, in points (tall sliders as in bubble-card; up to a whole card's size, 0.2.1). |
 | `thumb` | boolean | Draw the knob (default true). Without it the track is a fill bar the finger drags, like slider-button-card (0.2.1). |
 | `disabled` | boolean | Greys the control out and ignores input. |
 | `accessibilityLabel` | string (≤ 200) | VoiceOver label. |

@@ -22,7 +22,7 @@ Protocol 1 (unchanged).
 - `useUserMatch(configPath)`: which config entry names the signed-in user, plus `isAdmin` (request kind
   `user.match`), without revealing the name.
 
-- `Slider.thumb: false` draws a fill bar without a knob (slider-button-card), and `thickness` goes up to 240 for
+- `Slider.thumb: false` draws a fill bar without a knob (slider-button-card), and `thickness` goes up to 480 for
   card-sized sliders.
 
 **Changed**
