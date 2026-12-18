@@ -266,6 +266,27 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       if (t) s.style.height = `${t}px`;
       s.addEventListener("change", () => interact?.slide(n, Number(s.value)));
       e = s;
+      if (n.props.thumb === false) {
+        // A fill bar: the track with the active part filled (or, on a coloured track, the rest dimmed), and the
+        // range input on top, invisible, for dragging.
+        const vertical = str(n, "orientation") === "vertical";
+        const frac = max > min ? Math.max(0, Math.min(1, ((num(n, "value") ?? min) - min) / (max - min))) : 0;
+        const bar = el("div", "hm-fillslider");
+        bar.style.height = `${t ?? 8}px`;
+        if (vertical) { bar.style.width = `${t ?? 8}px`; bar.style.height = "160px"; }
+        const coloured = track && track !== "plain";
+        if (track === "gradient" && grad?.length) bar.style.background = `linear-gradient(to ${vertical ? "top" : "right"}, ${grad.map((c) => css(c)).join(", ")})`;
+        else if (coloured) bar.classList.add("hm-slider-track", `hm-slider-${track}`);
+        const fillEl = el("div", coloured ? "hm-fillslider-rest" : "hm-fillslider-fill");
+        const part = coloured ? 1 - frac : frac;
+        if (vertical) { fillEl.style.height = `${part * 100}%`; fillEl.style.width = "100%"; fillEl.style[coloured ? "top" : "bottom"] = "0"; }
+        else { fillEl.style.width = `${part * 100}%`; fillEl.style[coloured ? "right" : "left"] = "0"; }
+        if (!coloured) fillEl.style.background = css(str(n, "color"), "var(--accent)");
+        s.classList.add("hm-fillslider-input");
+        s.style.height = "100%";
+        bar.append(fillEl, s);
+        e = bar;
+      }
       break;
     }
     case "Picker": {

@@ -22,6 +22,9 @@ Protocol 1 (unchanged).
 - `useUserMatch(configPath)`: which config entry names the signed-in user, plus `isAdmin` (request kind
   `user.match`), without revealing the name.
 
+- `Slider.thumb: false` draws a fill bar without a knob (slider-button-card), and `thickness` goes up to 240 for
+  card-sized sliders.
+
 **Changed**
 - Manifest `configKeys` and `servicesFromConfig.keys` take keys of any case (`groupEntity`), `*` and `list[]`, up to
   6 levels; 32 entity paths, 24 service paths.
