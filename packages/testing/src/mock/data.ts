@@ -174,7 +174,7 @@ export const forecast: ForecastFixture = (id, q, e) => {
     const h0 = Math.floor(q.now / 3600_000) * 3600;
     return Array.from({ length: 24 }, (_, i) => {
       const t = h0 + i * 3600, c = pick(Math.floor(t / 10800));
-      return { datetime: iso(t * 1000), condition: c, temperature: wave(id, base, t), precipitation: wet(c) ? round1(0.2 + 2 * seed(`${id}@${t}`)) : 0, precipitation_probability: wet(c) ? 60 : 5, humidity: Math.round(55 + 20 * Math.sin(t / 20000 + k)), wind_speed: round1(8 + 6 * seed(`${id}~${t}`)) };
+      return { datetime: iso(t * 1000), condition: c, temperature: wave(id, base, t), precipitation: wet(c) ? round1(0.2 + 2 * seed(`${id}@${t}`)) : 0, precipitation_probability: wet(c) ? 60 : 5, humidity: Math.round(55 + 20 * Math.sin(t / 20000 + k)), wind_speed: round1(8 + 6 * seed(`${id}~${t}`)), wind_gust_speed: round1(14 + 10 * seed(`${id}!${t}`)), pressure: Math.round(1008 + 12 * seed(`${id}#${t}`)), apparent_temperature: round1(wave(id, base, t) - 1.5), dew_point: round1(wave(id, base, t) - 8) };
     });
   }
   const d0 = startOfDay(q.now) / 1000;
@@ -192,7 +192,7 @@ export const forecast: ForecastFixture = (id, q, e) => {
   }
   return Array.from({ length: 7 }, (_, n) => {
     const { dn, hi, lo, c } = daily(n);
-    return { datetime: iso(dn * 86400_000), condition: c, temperature: hi, templow: lo, precipitation: wet(c) ? round1(1 + 8 * seed(`${id}%${dn}`)) : 0, precipitation_probability: wet(c) ? 70 : 10, wind_speed: round1(8 + 10 * seed(`${id}~${dn}`)), wind_bearing: Math.round(360 * seed(`${id}^${dn}`)) };
+    return { datetime: iso(dn * 86400_000), condition: c, temperature: hi, templow: lo, precipitation: wet(c) ? round1(1 + 8 * seed(`${id}%${dn}`)) : 0, precipitation_probability: wet(c) ? 70 : 10, wind_speed: round1(8 + 10 * seed(`${id}~${dn}`)), wind_gust_speed: round1(16 + 14 * seed(`${id}!${dn}`)), wind_bearing: Math.round(360 * seed(`${id}^${dn}`)), pressure: Math.round(1005 + 15 * seed(`${id}#${dn}`)), apparent_temperature: round1(hi - 1), dew_point: round1(lo - 3), uv_index: Math.round(1 + 7 * seed(`${id}*${dn}`)) };
   });
 };
 

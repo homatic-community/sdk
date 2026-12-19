@@ -377,6 +377,13 @@ export interface ForecastItem {
   uv_index?: number;
   /** `twice_daily` only. */
   is_daytime?: boolean;
+  apparent_temperature?: number;
+  dew_point?: number;
+  pressure?: number;
+  wind_gust_speed?: number;
+  ozone?: number;
+  /** Anything else the weather integration adds is passed through as it is. */
+  [key: string]: JSONValue | undefined;
 }
 
 export interface ForecastState {
