@@ -143,6 +143,14 @@ describe("data hooks", () => {
     expect((await at("n")).text()).toBe("EINVALID");
   });
 
+  it("Pressable onDragLocation delivers changed points, then ended", async () => {
+    const seen: string[] = [];
+    function C() { return createElement("Pressable", { onDragLocation: (p: { x: number; y: number; phase: string }) => { seen.push(`${p.x},${p.y},${p.phase}`); } }, createElement("Text", {}, "dial")); }
+    const r = await render(C);
+    await r.drag(r.find("Pressable"), [[0.1, 0.5], [0.4, 0.2], [0.9, 0.5]]);
+    expect(seen).toEqual(["0.1,0.5,changed", "0.4,0.2,changed", "0.9,0.5,ended"]);
+  });
+
   it("useCalendarEvents needs the calendar sensitive domain", async () => {
     function C() {
       const c = useCalendarEvents("calendar.family", { days: 7 });

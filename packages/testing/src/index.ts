@@ -119,6 +119,10 @@ export interface Rendered {
   type(n: TreeNode, text: string, opts?: { submit?: boolean }): Promise<void>;
   longPress(n: TreeNode): Promise<void>;
   doubleTap(n: TreeNode): Promise<void>;
+  /** Drags over a Pressable through `points` (0–1 of its size): `onDragLocation` with `changed`, the last with `ended`. */
+  drag(n: TreeNode, points: readonly (readonly [number, number])[]): Promise<void>;
+  /** One `onDragLocation` event (the storybook's pointer drags). */
+  dragAt(n: TreeNode, x: number, y: number, phase: "changed" | "ended"): Promise<void>;
   /** Taps a Pressable at `x`,`y` (0–1 of its size; `onTapLocation`). */
   tapAt(n: TreeNode, x: number, y: number): Promise<void>;
   swipe(n: TreeNode, direction: "left" | "right" | "up" | "down"): Promise<void>;
@@ -547,6 +551,12 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       renderer.dispatch(1, cb(n, "onTapLocation"), { x, y });
       await settle();
     },
+    async drag(n, points) {
+      if (!points.length) throw new Error("drag: give at least one point");
+      points.forEach(([x, y], i) => renderer.dispatch(1, cb(n, "onDragLocation"), { x, y, phase: i === points.length - 1 ? "ended" : "changed" }));
+      await settle();
+    },
+    async dragAt(n, x, y, phase) { renderer.dispatch(1, cb(n, "onDragLocation"), { x, y, phase }); await settle(); },
     async swipe(n, direction) { renderer.dispatch(1, cb(n, "onSwipe"), { direction }); await settle(); },
     async select(n, point) { renderer.dispatch(1, cb(n, "onSelect"), point); await settle(); },
     async dismiss(n) { renderer.dispatch(1, cb(n, "onDismiss"), {}); await settle(); },

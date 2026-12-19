@@ -14,6 +14,7 @@ export interface Interact {
   longPress(n: TreeNode): void;
   doubleTap(n: TreeNode): void;
   tapAt(n: TreeNode, x: number, y: number): void;
+  dragAt(n: TreeNode, x: number, y: number, phase: "changed" | "ended"): void;
   swipe(n: TreeNode, direction: SwipeDirection): void;
   /** Slider release: `onChange` then `onEnd` with `value`. */
   slide(n: TreeNode, value: number): void;
@@ -217,6 +218,20 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
         const cancel = () => clearTimeout(timer);
         e.addEventListener("pointerup", cancel);
         e.addEventListener("pointerleave", cancel);
+        if (has(n, "onDragLocation")) {
+          // Throttled like the host: at most one `changed` per animation frame, then `ended` on release.
+          let dragging = false, frame = 0;
+          const at = (ev: PointerEvent, phase: "changed" | "ended") => {
+            const box = e.getBoundingClientRect();
+            if (box.width && box.height) interact.dragAt(n, (ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height, phase);
+          };
+          e.addEventListener("pointerdown", (ev) => { dragging = true; e.setPointerCapture(ev.pointerId); });
+          e.addEventListener("pointermove", (ev) => {
+            if (!dragging || frame) return;
+            frame = requestAnimationFrame(() => { frame = 0; at(ev, "changed"); });
+          });
+          e.addEventListener("pointerup", (ev) => { if (dragging) { dragging = false; at(ev, "ended"); } });
+        }
         e.addEventListener("click", (ev) => {
           if (long) return;
           const box = e.getBoundingClientRect();

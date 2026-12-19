@@ -11,6 +11,7 @@ interface Interactions {
   longPress(n: TreeNode): Promise<void>;
   doubleTap(n: TreeNode): Promise<void>;
   tapAt(n: TreeNode, x: number, y: number): Promise<void>;
+  dragAt(n: TreeNode, x: number, y: number, phase: "changed" | "ended"): Promise<void>;
   swipe(n: TreeNode, direction: SwipeDirection): Promise<void>;
   slide(n: TreeNode, value: number): Promise<void>;
   pick(n: TreeNode, value: string): Promise<void>;
@@ -205,6 +206,7 @@ export function start(plugins: StorybookPlugin[], icons: IconPaths) {
         longPress: (n) => run("longPress", n),
         doubleTap: (n) => run("doubleTap", n),
         tapAt: (n, x, y) => run("tapAt", n, x, y),
+        dragAt: (n, x, y, phase) => run("dragAt", n, x, y, phase),
         swipe: (n, d) => run("swipe", n, d),
         slide: (n, v) => run("slide", n, v),
         pick: (n, v) => run("pick", n, v),
