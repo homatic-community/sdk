@@ -18,19 +18,24 @@ function polar(cx: number, cy: number, r: number, deg: number): [number, number]
 export function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: number, opts: { inner?: number } = {}): string {
   let sweep = endDeg - startDeg;
   if (sweep <= 0) return "";
-  const full = sweep >= 360;
-  if (full) sweep = 359.99;
+  if (sweep >= 360) {
+    // A full circle as two half arcs: exact at any start angle and centre (a 359.99° arc with rounded
+    // endpoints leaves the arc's centre ambiguous).
+    const circle = (rad: number, cw: 0 | 1) => {
+      const [ax, ay] = polar(cx, cy, rad, startDeg), [bx, by] = polar(cx, cy, rad, startDeg + 180);
+      return `M${r2(ax)} ${r2(ay)}A${r2(rad)} ${r2(rad)} 0 1 ${cw} ${r2(bx)} ${r2(by)}A${r2(rad)} ${r2(rad)} 0 1 ${cw} ${r2(ax)} ${r2(ay)}Z`;
+    };
+    const inner = opts.inner;
+    // A ring: the inner circle runs the other way, so a nonzero fill leaves the hole.
+    return inner !== undefined && inner > 0 ? `${circle(r, 1)} ${circle(inner, 0)}` : circle(r, 1);
+  }
   const end = startDeg + sweep;
   const large = sweep > 180 ? 1 : 0;
   const [x0, y0] = polar(cx, cy, r, startDeg), [x1, y1] = polar(cx, cy, r, end);
   let d = `M${r2(x0)} ${r2(y0)}A${r2(r)} ${r2(r)} 0 ${large} 1 ${r2(x1)} ${r2(y1)}`;
   const inner = opts.inner;
-  if (inner === undefined) return full ? d + "Z" : d;
+  if (inner === undefined) return d;
   const [ix1, iy1] = polar(cx, cy, inner, end), [ix0, iy0] = polar(cx, cy, inner, startDeg);
-  if (full) {
-    // Two closed circles; fill with the even-odd look via opposite winding.
-    return `${d}Z M${r2(ix1)} ${r2(iy1)}A${r2(inner)} ${r2(inner)} 0 ${large} 0 ${r2(ix0)} ${r2(iy0)}Z`;
-  }
   d += `L${r2(ix1)} ${r2(iy1)}`;
   if (inner > 0) d += `A${r2(inner)} ${r2(inner)} 0 ${large} 0 ${r2(ix0)} ${r2(iy0)}`;
   return d + "Z";

@@ -223,6 +223,12 @@ describe("primitives.schema.json", () => {
 });
 
 describe("shapes", () => {
+  it("arcPath full circles are two exact half arcs at any start angle and centre", () => {
+    const d = arcPath(10, 20, 5, 90, 450);
+    expect(d).toBe("M15 20A5 5 0 1 1 5 20A5 5 0 1 1 15 20Z");
+    expect(arcPath(10, 20, 5, 90, 450, { inner: 3 })).toBe("M15 20A5 5 0 1 1 5 20A5 5 0 1 1 15 20Z M13 20A3 3 0 1 0 7 20A3 3 0 1 0 13 20Z");
+  });
+
   it("arcPath draws arcs, sectors and full rings", () => {
     expect(arcPath(50, 50, 40, 0, 90)).toBe("M50 10A40 40 0 0 1 90 50");
     expect(arcPath(50, 50, 40, 0, 270)).toMatch(/A40 40 0 1 1 /);

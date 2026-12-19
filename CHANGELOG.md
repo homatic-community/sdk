@@ -32,6 +32,8 @@ Protocol 1 (unchanged).
   6 levels; 32 entity paths, 24 service paths.
 
 **Fixed**
+- `arcPath` with a sweep of 360° or more draws an exact circle (two half arcs) at any start angle and centre;
+  before, rounding could make the renderer pick the wrong centre.
 - `@homatic/testing` grants entities only from `configKeys` (or the default paths), like the app; before, any
   entity id anywhere in the config was readable.
 - `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,
