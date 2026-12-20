@@ -125,9 +125,9 @@
               "uniqueItems": true,
               "items": {
                 "type": "string",
-                "pattern": "^([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?){0,5}$"
+                "pattern": "^([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?){0,7}$"
               },
-              "description": "Config paths scanned for entity ids: keys (any case), `list[]`, `*` for any key, up to 6 levels. Default: entity, entities[], entities[].entity, *.entity."
+              "description": "Config paths scanned for entity ids: keys (any case), `list[]`, `*` for any key, up to 8 levels. Default: entity, entities[], entities[].entity, *.entity."
             },
             "related": {
               "type": "array",
@@ -212,7 +212,7 @@
               "maxItems": 24,
               "items": {
                 "type": "string",
-                "pattern": "^([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?){0,5}$"
+                "pattern": "^([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?){0,7}$"
               }
             }
           },

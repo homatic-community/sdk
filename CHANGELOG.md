@@ -36,7 +36,7 @@ Protocol 1 (unchanged).
 
 **Changed**
 - Manifest `configKeys` and `servicesFromConfig.keys` take keys of any case and with dashes (`groupEntity`, `weather-entity`), `*` and `list[]`, up to
-  6 levels; 32 entity paths, 24 service paths.
+  8 levels (ultra-card's nested modules and action targets); 32 entity paths, 24 service paths.
 
 **Fixed**
 - `arcPath` with a sweep of 360° or more draws an exact circle (two half arcs) at any start angle and centre;

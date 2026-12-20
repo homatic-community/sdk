@@ -32,7 +32,7 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
 - `fromConfig: true` makes entity ids found **at `configKeys`** in the card's YAML readable. Nothing else in
   the config is scanned. A title that happens to look like `lock.front_door` grants nothing.
 - `configKeys` paths: `key` (any case and dashes, e.g. `groupEntity`, `weather-entity`), nested `a.b`, list items `list[]`, objects inside
-  lists `list[].key`, and `*` for "any key" (`*.entity`). Up to 6 levels, 32 paths. The value at the path may be a string or a list of strings.
+  lists `list[].key`, and `*` for "any key" (`*.entity`). Up to 8 levels, 32 paths. The value at the path may be a string or a list of strings.
   Default when omitted: `entity`, `entities[]`, `entities[].entity`, `*.entity`.
 - `extra: ["sensor.sun_elevation"]` grants fixed entities regardless of config. Use it sparingly; it is shown
   separately in consent.
