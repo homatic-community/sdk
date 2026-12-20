@@ -168,7 +168,9 @@ describe("data hooks", () => {
     await r.press(r.find("Button"));
     r = await render(() => <C target="todo.shopping" />, { ...ok, manifest: { permissions: { entities: { fromConfig: true } } } });
     await r.press(r.find("Button"));
-    expect(out).toEqual(['{"todo.shopping":{"items":[{"summary":"Milk"}]}}', "EDENIED", "EDENIED"]);
+    r = await render(() => <C target="todo.shopping" />, { ...ok, serviceResponses: { "todo.get_items": { big: "x".repeat(300_000) } } });
+    await r.press(r.find("Button"));
+    expect(out).toEqual(['{"todo.shopping":{"items":[{"summary":"Milk"}]}}', "EDENIED", "EDENIED", "ELIMIT"]);
   });
 
   it("Pressable onPressStart / onPressEnd", async () => {

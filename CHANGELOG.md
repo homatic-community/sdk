@@ -25,7 +25,7 @@ Protocol 1 (unchanged).
 - `ForecastItem` types HA's other forecast fields (`apparent_temperature`, `dew_point`, `pressure`,
   `wind_gust_speed`, `ozone`) and passes integration-specific ones through.
 - `useServiceResponse()`: service calls that return HA's response data (`todo.get_items`, queues, searches) under
-  the `useService` rules; `@homatic/testing` `serviceResponses`. The mock now also refuses unreadable service
+  the `useService` rules; `@homatic/testing` `serviceResponses`. Answers over 256 KB are `ELIMIT`. The mock now also refuses unreadable service
   targets, like the app.
 - `Pressable.onPressStart` / `onPressEnd` (finger down / up) for hold-to-repeat and momentary buttons;
   `@homatic/testing` `pressStart` / `pressEnd`.

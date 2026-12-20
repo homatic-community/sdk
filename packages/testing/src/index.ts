@@ -334,7 +334,10 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
           if (p.returnResponse === true) {
             const fx = opts.serviceResponses?.[`${call.domain}.${call.service}`];
             if (fx === undefined) throw new HomaticError("EINVALID");
-            return { response: typeof fx === "function" ? fx(call) : fx } as JSONValue;
+            const response = typeof fx === "function" ? fx(call) : fx;
+            // Like the app: an answer over the batch size is refused.
+            if (new TextEncoder().encode(JSON.stringify(response)).length > LIMITS.maxBatchBytes) throw new HomaticError("ELIMIT");
+            return { response } as JSONValue;
           }
           return null;
         }

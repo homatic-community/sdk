@@ -59,7 +59,8 @@ const res = await call("todo", "get_items", {}, { entity_id: "todo.shopping" });
 
 For services that answer with data (SDK 0.2.1): `todo.get_items`, `weather.get_forecasts`, `calendar.get_events`,
 a media player's queue or search. Same rules as `useService` (the service granted, every target readable), so the
-answer is only ever about entities the card may read. `EINVALID` when the service has no response. In
+answer is only ever about entities the card may read. `EINVALID` when the service has no response; `ELIMIT` when
+the answer is over 256 KB (`maxBatchBytes`). In
 `@homatic/testing`: the `serviceResponses` option.
 
 ## useStorage
@@ -184,7 +185,8 @@ Renders the Home Assistant template (Jinja) found in the card config at a path (
 live: `result` updates when an entity the template reads changes. The plugin only points at its config,
 never sends template text; needs `permissions.templates` and counts as one subscription. Text without
 `{{ }}`/`{% %}` comes back as it is. `variables` are plain values the template can use. `EINVALID`: no string
-at the path or over 4096 characters; `EFAILED`: HA couldn't render it. In `@homatic/testing` a Jinja subset
+at the path or over 4096 characters; `EFAILED`: HA couldn't render it (no detail: HA's message can quote states
+the card may not read). In `@homatic/testing` a Jinja subset
 renders against the fixture entities (`renderMockTemplate`); give anything else a `templates` fixture.
 
 ## useLayout
