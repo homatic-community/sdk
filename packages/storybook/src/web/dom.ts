@@ -518,7 +518,9 @@ function chart(n: TreeNode, interact: Interact | undefined): SVGSVGElement {
   const allX = series.flatMap(xsOf), allY = series.flatMap((s) => s.y.filter((v): v is number => v !== null));
   if (!allX.length || !allY.length) return svg;
   const x0 = Math.min(...allX), x1 = Math.max(...allX);
-  const y0 = num(n, "yMin") ?? Math.min(0, ...allY), y1 = num(n, "yMax") ?? Math.max(...allY);
+  // Like the app: only bars grow from 0, so only they pull 0 into a data-driven y range.
+  const bars = series.some((s) => (s.kind ?? str(n, "kind") ?? "line") === "bar");
+  const y0 = num(n, "yMin") ?? Math.min(bars ? 0 : Infinity, ...allY), y1 = num(n, "yMax") ?? Math.max(...allY);
   const sx = (x: number) => (x1 === x0 ? W / 2 : ((x - x0) / (x1 - x0)) * W);
   const sy = (y: number) => (y1 === y0 ? H / 2 : H - ((y - y0) / (y1 - y0)) * H);
   const lw = num(n, "lineWidth") ?? 2;
