@@ -30,7 +30,7 @@ Protocol 1 (unchanged).
   card-sized sliders.
 
 **Changed**
-- Manifest `configKeys` and `servicesFromConfig.keys` take keys of any case (`groupEntity`), `*` and `list[]`, up to
+- Manifest `configKeys` and `servicesFromConfig.keys` take keys of any case and with dashes (`groupEntity`, `weather-entity`), `*` and `list[]`, up to
   6 levels; 32 entity paths, 24 service paths.
 
 **Fixed**

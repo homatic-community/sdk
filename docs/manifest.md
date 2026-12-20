@@ -68,14 +68,14 @@ refused. What each permission means is in [permissions.md](permissions.md).
 | `permissions` | yes | object |  |  |
 | `permissions.entities` |  | object |  |  |
 | `permissions.entities.fromConfig` |  | boolean | Entities named in the card config (at configKeys) are readable. |  |
-| `permissions.entities.configKeys` |  | array of string | Config paths scanned for entity ids: keys (any case), `list[]`, `*` for any key, up to 6 levels. Default: entity, entities[], entities[].entity, *.entity. | max 32 items, items: `^([A-Za-z_][A-Za-z0-9_]{0,39}\|\*)(\[\])?(\.([A-Za-z_][A-Za-z0-9_]{0,39}\|\*)(\[\])?){0,5}$` |
+| `permissions.entities.configKeys` |  | array of string | Config paths scanned for entity ids: keys (any case), `list[]`, `*` for any key, up to 6 levels. Default: entity, entities[], entities[].entity, *.entity. | max 32 items, items: `^([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?(\.([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?){0,5}$` |
 | `permissions.entities.related` |  | array of string | PLANNED: entities of these domains on the same device. Rejected until implemented. | max 8 items, items: `^[a-z_]{2,32}$` |
 | `permissions.entities.extra` |  | array of any | Fixed entities, always readable. | max 32 items |
 | `permissions.entities.domains` |  | array of object | Every entity of these domains (optionally only one device class) is readable, for whole-home cards like a battery list. Shown as its own consent line. Sensitive domains can't be granted this way. | max 8 items |
 | `permissions.entities.sensitiveDomains` |  | array of `"lock"` \| `"alarm_control_panel"` \| `"camera"` \| `"person"` \| `"device_tracker"` \| `"cover"` \| `"siren"` \| `"calendar"` | Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens, calendars). Shown separately in consent. | max 8 items |
 | `permissions.services` |  | array of string | domain.service calls the plugin may make. Targets must be allowed entities. | max 64 items, items: `^[a-z_][a-z0-9_]{0,63}\.[a-z_][a-z0-9_]{0,63}$` |
 | `permissions.servicesFromConfig` |  | object | Config paths (same grammar as configKeys, `*` and `list[]` allowed) whose `domain.service` strings are also allowed (e.g. tap_action.perform_action). Dangerous domains are never granted. |  |
-| `permissions.servicesFromConfig.keys` | yes | array of string |  | max 24 items, items: `^([A-Za-z_][A-Za-z0-9_]{0,39}\|\*)(\[\])?(\.([A-Za-z_][A-Za-z0-9_]{0,39}\|\*)(\[\])?){0,5}$` |
+| `permissions.servicesFromConfig.keys` | yes | array of string |  | max 24 items, items: `^([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?(\.([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?){0,5}$` |
 | `permissions.storage` |  | integer | Bytes of persistent key/value storage. | ≥ 0, ≤ 65536 |
 | `permissions.history` |  | boolean | Recorded history, long-term statistics and the logbook of the readable entities (useHistory, useStatistics, useLogbook). Shown as its own consent line. |  |
 | `permissions.templates` |  | boolean | Home Assistant templates written in the card config (useTemplate). HA renders them with the user's access, so a template can show any entity the user names in it; the plugin can only point at its config, never send its own template. Shown as its own consent line. |  |
