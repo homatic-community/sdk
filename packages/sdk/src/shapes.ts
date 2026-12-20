@@ -202,6 +202,11 @@ export interface ForceNode { id: string; x: number; y: number }
  * Force-directed graph layout (Fruchterman–Reingold) for network maps. Deterministic: nodes start on a
  * sunflower spiral in input order. Cost is O(n² · iterations); keep n ≤ ~200 so a render stays well under the
  * watchdog (or lower `iterations`). Nodes may be pinned with `fixed`.
+ *
+ * The layout runs unbounded and is then scaled to fill the frame (inside `padding`; each side on its own, up to
+ * 2:1), so big trees don't pile up on the border: with no pinned node it is centred, with one it is scaled around
+ * that node. With two or more
+ * pinned nodes, nodes are clamped to the frame on every step instead.
  */
 export function forceLayout(
   input: { nodes: readonly { id: string; fixed?: { x: number; y: number } }[]; links: readonly { source: string; target: string }[] },
@@ -223,6 +228,7 @@ export function forceLayout(
     const a = index.get(l.source), b = index.get(l.target);
     return a === undefined || b === undefined || a === b ? [] : [[a, b] as const];
   });
+  const clamp = input.nodes.filter((v) => v.fixed).length > 1;
   const k = Math.sqrt((w * h) / n);
   const dx = new Float64Array(n), dy = new Float64Array(n);
   let temp = Math.max(w, h) / 10;
@@ -248,10 +254,37 @@ export function forceLayout(
       if (input.nodes[i]!.fixed) continue;
       const d = Math.sqrt(dx[i]! * dx[i]! + dy[i]! * dy[i]!) || 1;
       const m = Math.min(d, temp);
-      xs[i] = Math.min(padding + w, Math.max(padding, xs[i]! + (dx[i]! / d) * m));
-      ys[i] = Math.min(padding + h, Math.max(padding, ys[i]! + (dy[i]! / d) * m));
+      xs[i] = xs[i]! + (dx[i]! / d) * m;
+      ys[i] = ys[i]! + (dy[i]! / d) * m;
+      if (clamp) {
+        xs[i] = Math.min(padding + w, Math.max(padding, xs[i]!));
+        ys[i] = Math.min(padding + h, Math.max(padding, ys[i]!));
+      }
     }
     temp -= cool;
+  }
+  if (!clamp && n > 1) {
+    // Scale around the pinned node (or the bounding box centre) so the outermost nodes touch the frame. Each side
+    // of the anchor scales on its own, but none more than twice the tightest, so the shape stays recognisable.
+    const pin = input.nodes.findIndex((v) => v.fixed);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      x0 = Math.min(x0, xs[i]!); x1 = Math.max(x1, xs[i]!); y0 = Math.min(y0, ys[i]!); y1 = Math.max(y1, ys[i]!);
+    }
+    const ax = pin >= 0 ? xs[pin]! : (x0 + x1) / 2, ay = pin >= 0 ? ys[pin]! : (y0 + y1) / 2;
+    const tx = pin >= 0 ? ax : padding + w / 2, ty = pin >= 0 ? ay : padding + h / 2;
+    const side = (room: number, extent: number) => (extent > 1e-9 ? room / extent : Infinity);
+    const k4 = [
+      side(tx - padding, ax - x0), side(padding + w - tx, x1 - ax), side(ty - padding, ay - y0), side(padding + h - ty, y1 - ay),
+    ];
+    const tight = Math.min(...k4);
+    const [kl, kr, kt, kb] = k4.map((v) => (Number.isFinite(tight) ? Math.min(v, 2 * tight) : 1)) as [number, number, number, number];
+    for (let i = 0; i < n; i++) {
+      const ex = xs[i]! - ax, ey = ys[i]! - ay;
+      xs[i] = Math.min(padding + w, Math.max(padding, tx + ex * (ex < 0 ? kl : kr)));
+      ys[i] = Math.min(padding + h, Math.max(padding, ty + ey * (ey < 0 ? kt : kb)));
+    }
+    if (pin >= 0) { xs[pin] = input.nodes[pin]!.fixed!.x; ys[pin] = input.nodes[pin]!.fixed!.y; }
   }
   return input.nodes.map((v, i) => ({ id: v.id, x: Math.round(xs[i]! * 100) / 100, y: Math.round(ys[i]! * 100) / 100 }));
 }

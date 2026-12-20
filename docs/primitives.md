@@ -70,7 +70,7 @@ strings with the helpers exported from `@homatic/sdk` (plain JS, no protocol inv
 | `ringSegments(values, { cx, cy, r, inner?, start?, sweep?, gap? })` | Proportional donut / gauge segments with their `d`. |
 | `polylinePath(points, { smooth?, close? })` | A line through `[x, y]` points; `null` breaks it; `smooth` = Catmull-Rom. |
 | `sankeyLayout({ nodes, links }, { width, height, nodeWidth?, nodePadding? })` | Node boxes and link ribbons (`d`, or `centerline` + `width`). |
-| `forceLayout({ nodes, links }, { width, height, iterations? })` | Deterministic force-directed positions (network maps; keep n ≤ ~200). |
+| `forceLayout({ nodes, links }, { width, height, iterations?, padding? })` | Deterministic force-directed positions scaled to fill the frame (network maps; keep n ≤ ~200; pin nodes with `fixed`). |
 
 `Chart` is a native chart (Swift Charts in the app) for history, statistics and forecasts: line, area, bar,
 step, scatter and heat strip, with thresholds and point selection (`onSelect`).

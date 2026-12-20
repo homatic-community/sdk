@@ -289,4 +289,18 @@ describe("shapes", () => {
     expect(pinned[0]).toEqual({ id: "c", x: 100, y: 50 });
     expect(forceLayout({ nodes: [], links: [] }, { width: 1, height: 1 })).toEqual([]);
   });
+
+  it("forceLayout fills the frame without piling a big tree onto the border", () => {
+    const nodes = Array.from({ length: 120 }, (_, i) => ({ id: `n${i}` }));
+    const links = nodes.slice(1).map((v, i) => ({ source: `n${i < 7 ? 0 : 1 + ((i * 7) % 12)}`, target: v.id }));
+    const onBorder = (ps: { x: number; y: number }[]) => ps.filter((p) => p.x <= 10.5 || p.x >= 319.5 || p.y <= 10.5 || p.y >= 289.5).length;
+    const free = forceLayout({ nodes, links }, { width: 330, height: 300 });
+    expect(onBorder(free)).toBeLessThan(12);
+    const span = (k: "x" | "y") => Math.max(...free.map((p) => p[k])) - Math.min(...free.map((p) => p[k]));
+    expect(span("x") >= 309 || span("y") >= 279).toBe(true);
+    const pinned = forceLayout({ nodes: [{ id: "n0", fixed: { x: 165, y: 150 } }, ...nodes.slice(1)], links }, { width: 330, height: 300 });
+    expect(pinned[0]).toEqual({ id: "n0", x: 165, y: 150 });
+    expect(onBorder(pinned)).toBeLessThan(12);
+    for (const p of pinned) { expect(p.x).toBeGreaterThanOrEqual(10); expect(p.y).toBeLessThanOrEqual(290); }
+  });
 });

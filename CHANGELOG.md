@@ -46,6 +46,9 @@ Protocol 1 (unchanged).
 - `@homatic/testing` applies these grants to plugins with integration profiles too; before, listing any profile
   made every fixture entity readable. A profile's extra entities come from its mock's `readable` (`scheduler`:
   `switch.schedule_*`).
+- `forceLayout` runs unbounded and then scales the result to fill the frame (around the pinned node, if there is
+  one). Before, nodes were clamped on every step, which piled most nodes of a 40+ node tree onto the border. With
+  two or more pinned nodes it still clamps.
 - Storybook: line and area charts take their y range from the data like the app; only bars include 0.
 - `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,
   `notify.*` from config, …) like the app; before, config-named services were always denied.
