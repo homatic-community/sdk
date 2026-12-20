@@ -315,6 +315,8 @@ Makes its children tappable. `onTapLocation` reports where, relative to its own 
 | `onLongPress` | callback → `{}` | Called on a long press. |
 | `onDoubleTap` | callback → `{}` | Called on a double tap (delays `onPress` while set). |
 | `onTapLocation` | callback → `{ x: number; y: number }` | Called on tap with the point, 0–1 from the top-left corner (maps, floor plans). |
+| `onPressStart` | callback → `{}` | Called when a finger goes down on it (0.2.1); with `onPressEnd`, for remote buttons that repeat while held or momentary actions. |
+| `onPressEnd` | callback → `{}` | Called when the finger lifts or leaves (0.2.1), also after a long press. |
 | `onDragLocation` | callback → `{ x: number; y: number; phase: "changed" | "ended" }` | Called while a finger drags over it (throttled by the host) with the point, 0–1 (may run past 0–1 outside the frame), then once with `phase: "ended"` on release (dials, colour wheels; 0.2.1). |
 | `disabled` | boolean | Greys the control out and ignores input. |
 | `accessibilityLabel` | string (≤ 200) | VoiceOver label. |

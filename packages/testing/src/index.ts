@@ -64,6 +64,8 @@ export interface RenderOptions {
   theme?: { colorScheme: "light" | "dark" };
   locale?: { language: string; uses24h: boolean };
   integrations?: Record<string, MockIntegration>;
+  /** `useServiceResponse` answers: `"domain.service"` → the response, or a function of the call. */
+  serviceResponses?: Record<string, JSONValue | ((call: ServiceCall) => JSONValue)>;
   /** Make every service call fail with this code. */
   serviceError?: "EFAILED" | "EDENIED";
   /** `useHistory` data: entity_id → points, or a generator like `mock.history.auto`. */
@@ -119,6 +121,10 @@ export interface Rendered {
   type(n: TreeNode, text: string, opts?: { submit?: boolean }): Promise<void>;
   longPress(n: TreeNode): Promise<void>;
   doubleTap(n: TreeNode): Promise<void>;
+  /** Finger down on a Pressable (`onPressStart`). */
+  pressStart(n: TreeNode): Promise<void>;
+  /** Finger up (`onPressEnd`). */
+  pressEnd(n: TreeNode): Promise<void>;
   /** Drags over a Pressable through `points` (0–1 of its size): `onDragLocation` with `changed`, the last with `ended`. */
   drag(n: TreeNode, points: readonly (readonly [number, number])[]): Promise<void>;
   /** One `onDragLocation` event (the storybook's pointer drags). */
@@ -314,7 +320,17 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
           const name = `${p.domain}.${p.service}`;
           if (perms && !granted.has(name)) throw new HomaticError("EDENIED");
           if (opts.serviceError) throw new HomaticError(opts.serviceError);
-          calls.push({ domain: String(p.domain), service: String(p.service), data: (p.data ?? {}) as Record<string, JSONValue>, target: p.target });
+          // Targets must be readable, like the app checks.
+          const t = p.target as Record<string, JSONValue> | undefined;
+          const tid = t?.entity_id;
+          if (perms && [tid].flat().some((x) => x !== undefined && !readable(x as JSONValue))) throw new HomaticError("EDENIED");
+          const call: ServiceCall = { domain: String(p.domain), service: String(p.service), data: (p.data ?? {}) as Record<string, JSONValue>, target: p.target };
+          calls.push(call);
+          if (p.returnResponse === true) {
+            const fx = opts.serviceResponses?.[`${call.domain}.${call.service}`];
+            if (fx === undefined) throw new HomaticError("EINVALID");
+            return { response: typeof fx === "function" ? fx(call) : fx } as JSONValue;
+          }
           return null;
         }
         case "storage.set": {
@@ -551,6 +567,8 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       renderer.dispatch(1, cb(n, "onTapLocation"), { x, y });
       await settle();
     },
+    async pressStart(n) { gesture = true; renderer.dispatch(1, cb(n, "onPressStart"), {}); await settle(); },
+    async pressEnd(n) { renderer.dispatch(1, cb(n, "onPressEnd"), {}); await settle(); },
     async drag(n, points) {
       if (!points.length) throw new Error("drag: give at least one point");
       points.forEach(([x, y], i) => renderer.dispatch(1, cb(n, "onDragLocation"), { x, y, phase: i === points.length - 1 ? "ended" : "changed" }));

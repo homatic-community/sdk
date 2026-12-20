@@ -3,7 +3,7 @@ export type JSONValue = null | boolean | number | string | JSONValue[] | { [k: s
 
 /** What a plugin can ask the host for. Every request is checked against the card's permissions. */
 export type RequestKind =
-  /** `{domain, service, data?, target?}` → `null` */
+  /** `{domain, service, data?, target?, returnResponse?}` → `null`, or `{response}` with `returnResponse` (0.2.1) */
   | "service"
   /** `{key, value}` (value `null` deletes) → `null` */
   | "storage.set"

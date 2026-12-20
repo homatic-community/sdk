@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createElement, useState } from "react";
-import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, useTemplate, useLayout, useUserMatch, type ActionConfig, type JSONValue } from "@homatic/sdk";
+import { Button, HomaticError, Text, VStack, useAction, useAreas, useCalendarEvents, useEntities, useForecast, useHistory, useLogbook, useNow, useStatistics, useTemplate, useLayout, useUserMatch, useServiceResponse, type ActionConfig, type JSONValue } from "@homatic/sdk";
 import { mock, render, renderMockTemplate } from "@homatic/testing";
 
 const H = 3600_000;
@@ -149,6 +149,35 @@ describe("data hooks", () => {
     const r = await render(C);
     await r.drag(r.find("Pressable"), [[0.1, 0.5], [0.4, 0.2], [0.9, 0.5]]);
     expect(seen).toEqual(["0.1,0.5,changed", "0.4,0.2,changed", "0.9,0.5,ended"]);
+  });
+
+  it("useServiceResponse returns HA's response under the service rules", async () => {
+    const out: string[] = [];
+    function C({ target }: { target: string }) {
+      const call = useServiceResponse();
+      return <Button onPress={() => call("todo", "get_items", {}, { entity_id: target }).then((r) => { out.push(JSON.stringify(r)); }, (e: HomaticError) => { out.push(e.code); })}>go</Button>;
+    }
+    const base = {
+      config: { entity: "todo.shopping" }, entities: { "todo.shopping": "2", "todo.secret": "1" },
+      serviceResponses: { "todo.get_items": (c: { target?: JSONValue }) => ({ [String((c.target as { entity_id: string }).entity_id)]: { items: [{ summary: "Milk" }] } }) },
+    };
+    const ok = { ...base, manifest: { permissions: { entities: { fromConfig: true }, services: ["todo.get_items"] } } };
+    let r = await render(() => <C target="todo.shopping" />, ok);
+    await r.press(r.find("Button"));
+    r = await render(() => <C target="todo.secret" />, ok);
+    await r.press(r.find("Button"));
+    r = await render(() => <C target="todo.shopping" />, { ...ok, manifest: { permissions: { entities: { fromConfig: true } } } });
+    await r.press(r.find("Button"));
+    expect(out).toEqual(['{"todo.shopping":{"items":[{"summary":"Milk"}]}}', "EDENIED", "EDENIED"]);
+  });
+
+  it("Pressable onPressStart / onPressEnd", async () => {
+    const seen: string[] = [];
+    function C() { return createElement("Pressable", { onPressStart: () => { seen.push("start"); }, onPressEnd: () => { seen.push("end"); } }, createElement("Text", {}, "vol+")); }
+    const r = await render(C);
+    await r.pressStart(r.find("Pressable"));
+    await r.pressEnd(r.find("Pressable"));
+    expect(seen).toEqual(["start", "end"]);
   });
 
   it("useCalendarEvents needs the calendar sensitive domain", async () => {

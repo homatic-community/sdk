@@ -166,6 +166,8 @@ export const PRIMITIVES = {
       onLongPress: { kind: "callback", payload: "{}", doc: "Called on a long press." },
       onDoubleTap: { kind: "callback", payload: "{}", doc: "Called on a double tap (delays `onPress` while set)." },
       onTapLocation: { kind: "callback", payload: "{ x: number; y: number }", doc: "Called on tap with the point, 0–1 from the top-left corner (maps, floor plans)." },
+      onPressStart: { kind: "callback", payload: "{}", doc: "Called when a finger goes down on it (0.2.1); with `onPressEnd`, for remote buttons that repeat while held or momentary actions." },
+      onPressEnd: { kind: "callback", payload: "{}", doc: "Called when the finger lifts or leaves (0.2.1), also after a long press." },
       onDragLocation: { kind: "callback", payload: "{ x: number; y: number; phase: \"changed\" | \"ended\" }", doc: "Called while a finger drags over it (throttled by the host) with the point, 0–1 (may run past 0–1 outside the frame), then once with `phase: \"ended\"` on release (dials, colour wheels; 0.2.1)." },
       disabled,
       accessibilityLabel: a11y,

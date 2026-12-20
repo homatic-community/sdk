@@ -15,6 +15,8 @@ export interface Interact {
   doubleTap(n: TreeNode): void;
   tapAt(n: TreeNode, x: number, y: number): void;
   dragAt(n: TreeNode, x: number, y: number, phase: "changed" | "ended"): void;
+  pressStart(n: TreeNode): void;
+  pressEnd(n: TreeNode): void;
   swipe(n: TreeNode, direction: SwipeDirection): void;
   /** Slider release: `onChange` then `onEnd` with `value`. */
   slide(n: TreeNode, value: number): void;
@@ -218,6 +220,13 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
         const cancel = () => clearTimeout(timer);
         e.addEventListener("pointerup", cancel);
         e.addEventListener("pointerleave", cancel);
+        if (has(n, "onPressStart") || has(n, "onPressEnd")) {
+          let down = false;
+          e.addEventListener("pointerdown", () => { down = true; if (has(n, "onPressStart")) interact.pressStart(n); });
+          const up = () => { if (down) { down = false; if (has(n, "onPressEnd")) interact.pressEnd(n); } };
+          e.addEventListener("pointerup", up);
+          e.addEventListener("pointerleave", up);
+        }
         if (has(n, "onDragLocation")) {
           // Throttled like the host: at most one `changed` per animation frame, then `ended` on release.
           let dragging = false, frame = 0;

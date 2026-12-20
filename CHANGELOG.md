@@ -24,6 +24,11 @@ Protocol 1 (unchanged).
 
 - `ForecastItem` types HA's other forecast fields (`apparent_temperature`, `dew_point`, `pressure`,
   `wind_gust_speed`, `ozone`) and passes integration-specific ones through.
+- `useServiceResponse()`: service calls that return HA's response data (`todo.get_items`, queues, searches) under
+  the `useService` rules; `@homatic/testing` `serviceResponses`. The mock now also refuses unreadable service
+  targets, like the app.
+- `Pressable.onPressStart` / `onPressEnd` (finger down / up) for hold-to-repeat and momentary buttons;
+  `@homatic/testing` `pressStart` / `pressEnd`.
 - `Pressable.onDragLocation`: the finger's point while dragging (`changed`, throttled) and on release (`ended`), for
   dials and colour wheels; `@homatic/testing` `drag(n, points)` / `dragAt`.
 - `Slider.thumb: false` draws a fill bar without a knob (slider-button-card), and `thickness` goes up to 480 for

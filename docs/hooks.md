@@ -49,6 +49,19 @@ toast; catch the rejection if you don't want an unhandled promise.
 call("light", "turn_on", { brightness_pct: 40 }, { entity_id: "light.desk" }).catch(() => {});
 ```
 
+## useServiceResponse
+
+```ts
+const call = useServiceResponse();
+const res = await call("todo", "get_items", {}, { entity_id: "todo.shopping" });
+// res: { "todo.shopping": { items: [...] } }
+```
+
+For services that answer with data (SDK 0.2.1): `todo.get_items`, `weather.get_forecasts`, `calendar.get_events`,
+a media player's queue or search. Same rules as `useService` (the service granted, every target readable), so the
+answer is only ever about entities the card may read. `EINVALID` when the service has no response. In
+`@homatic/testing`: the `serviceResponses` option.
+
 ## useStorage
 
 ```ts

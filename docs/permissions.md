@@ -63,7 +63,7 @@ Settings → Community extensions shows each card's current set.
   target must be readable by that card. Calls without a target are denied.
 - `area_id`, `device_id`, `label_id` and `floor_id` targets are denied. So are template strings (`{{`, `{%`)
   anywhere in the service data.
-- **Never granted, even if listed:** `homeassistant.*`, `hassio.*`, `shell_command.*`, `rest_command.*`,
+- **Never granted, even if listed** (as a direct service call; `homeassistant.toggle` in `services` still allows `useAction` toggles, see [Actions](#actions)): `homeassistant.*`, `hassio.*`, `shell_command.*`, `rest_command.*`,
   `pyscript.*`, `recorder.*`, `system_log.*`.
 - Calls go through the app's normal action handling: the card shows a spinner when HA is slow and a toast if it
   fails; the promise rejects with `EFAILED`.

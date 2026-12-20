@@ -50,6 +50,28 @@ export function useService(): CallService {
   }, [bridge, rootId]);
 }
 
+export type CallServiceForResponse = (domain: string, service: string, data?: Record<string, JSONValue>, target?: ServiceTarget) => Promise<JSONValue>;
+
+/**
+ * Like `useService`, but for services that answer with data (SDK 0.2.1): `todo.get_items`, `weather.get_forecasts`,
+ * `calendar.get_events`, a media player's queue or search… Resolves with HA's `response` (keyed by entity id for
+ * entity services). The same rules as `useService`: the service must be granted and every target readable, so a
+ * plugin only learns about entities it may read. `EINVALID` when the service doesn't return a response.
+ */
+export function useServiceResponse(): CallServiceForResponse {
+  const { bridge, rootId } = useRoot();
+  return useCallback(async (domain, service, data = {}, target) => {
+    const payload: Record<string, JSONValue> = { domain, service, data, returnResponse: true };
+    if (target) payload.target = target as JSONValue;
+    try {
+      const r = await bridge.request(rootId, "service", payload);
+      return ((r ?? {}) as { response?: JSONValue }).response ?? null;
+    } catch (e) {
+      throw toHomaticError(e);
+    }
+  }, [bridge, rootId]);
+}
+
 /**
  * Small persistent key/value data, shared by every card of the plugin and kept per Home Assistant server.
  * Capped by the manifest's `permissions.storage` (bytes); writes over the cap reject with `ELIMIT`.
