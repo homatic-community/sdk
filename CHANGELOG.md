@@ -43,6 +43,10 @@ Protocol 1 (unchanged).
   before, rounding could make the renderer pick the wrong centre.
 - `@homatic/testing` grants entities only from `configKeys` (or the default paths), like the app; before, any
   entity id anywhere in the config was readable.
+- `@homatic/testing` applies these grants to plugins with integration profiles too; before, listing any profile
+  made every fixture entity readable. A profile's extra entities come from its mock's `readable` (`scheduler`:
+  `switch.schedule_*`).
+- Storybook: line and area charts take their y range from the data like the app; only bars include 0.
 - `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,
   `notify.*` from config, …) like the app; before, config-named services were always denied.
 

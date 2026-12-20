@@ -47,6 +47,8 @@ export interface MockArea { area_id: string; name: string; floor_id?: string | n
 export interface MockIntegration {
   ws?(message: Record<string, JSONValue>): JSONValue | Promise<JSONValue>;
   rest?(method: string, path: string, body: Record<string, JSONValue>): JSONValue | Promise<JSONValue>;
+  /** Fixture entities this profile makes readable beyond the config grants (the app decides per profile). */
+  readable?: string[];
 }
 
 export interface RenderOptions {
@@ -55,9 +57,10 @@ export interface RenderOptions {
   entities?: Record<string, string | Partial<HassEntity>>;
   /**
    * The plugin's manifest: `permissions.services`, `storage`, `integrations`, `history`, `entities.sensitiveDomains`
-   * and `entities.domains` are enforced like the app does. Entities: with `permissions.entities` and no integration
-   * profiles, only fixture entities named in the config, in `extra` or matched by `domains` are readable (a profile
-   * can make more readable, so with integrations every fixture entity is). Sensitive domains always need their grant.
+   * and `entities.domains` are enforced like the app does. Entities: with `permissions.entities`, only
+   * the fixture entities named in the config, in `extra` or matched by `domains` are readable, plus those a listed
+   * integration profile makes readable (`scheduler`: `switch.schedule_*`; others: their mock's `readable`).
+   * Sensitive domains always need their grant.
    */
   manifest?: { permissions?: MockPermissions };
   storage?: Record<string, JSONValue>;
@@ -247,7 +250,9 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       granted.add(x);
     }
   }
-  const strict = !!perms?.entities && !(perms.integrations ?? []).length;
+  const strict = !!perms?.entities;
+  const profileReadable = (id: string) => (perms?.integrations ?? []).some((name) =>
+    (name === "scheduler" && id.startsWith("switch.schedule_")) || (opts.integrations?.[name]?.readable ?? []).includes(id));
   function grantable(e: HassEntity): boolean {
     const domain = e.entity_id.split(".")[0];
     const sensitive = (SENSITIVE_DOMAINS as readonly string[]).includes(domain)
@@ -256,7 +261,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     if (!strict) return true;
     const ent = perms!.entities!;
     if (ent.fromConfig && configRefs.has(e.entity_id)) return true;
-    if ((ent.extra ?? []).includes(e.entity_id)) return true;
+    if ((ent.extra ?? []).includes(e.entity_id) || profileReadable(e.entity_id)) return true;
     return (ent.domains ?? []).some((g) => g.domain === domain && !(SENSITIVE_DOMAINS as readonly string[]).includes(domain)
       && (g.deviceClass === undefined || g.deviceClass === e.attributes.device_class));
   }

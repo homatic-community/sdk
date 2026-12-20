@@ -36,7 +36,7 @@ describe("my card", () => {
 | `manifest` | Your manifest; `services`, `storage` and `integrations` are enforced like the app does |
 | `storage` | Initial `useStorage` data |
 | `theme` | `{ colorScheme: "light" \| "dark" }` |
-| `integrations` | `profile → { ws?(message), rest?(method, path, body) }` fake integrations |
+| `integrations` | `profile → { ws?(message), rest?(method, path, body), readable? }` fake integrations; `readable` lists fixture entities the profile makes readable |
 | `serviceError` | Make every service call fail with `EFAILED` or `EDENIED` |
 | `locale` | `{ language, uses24h }` for `useLocale` |
 | `history` | `useHistory` data: `entity_id → points`, or a generator such as `mock.history.auto` |
@@ -132,9 +132,10 @@ With a `manifest`, the mock applies the app's rules, so a test fails with `EDENI
 app would:
 
 - **Services and storage:** only `permissions.services`; the storage quota.
-- **Readable entities:** with `permissions.entities` (and no integration profiles), only fixture entities named in
-  the config, in `extra`, or matched by `entities.domains` are readable; the others are simply missing, like in the
-  app. Every hook that takes entity ids (history, statistics, logbook, forecast, calendar, `useAction`) refuses an
+- **Readable entities:** with `permissions.entities`, only fixture entities named in the config at its `configKeys`
+  (or the default keys), in `extra`, or matched by `entities.domains` are readable, plus those an integration
+  profile makes readable (`scheduler`: `switch.schedule_*`; other profiles: the mock's `readable`); the others are
+  simply missing, like in the app. Every hook that takes entity ids (history, statistics, logbook, forecast, calendar, `useAction`) refuses an
   unreadable one. `useAreas` and `useEntities` only see readable entities.
 - **Sensitive domains** (including `calendar`, and garage/gate/door covers) need `entities.sensitiveDomains`;
   `entities.domains` never grants one.
@@ -144,7 +145,7 @@ app would:
   `navigate` only takes app paths (`/…` or `#…`); `url` is always `EDENIED`.
 - **Integrations:** only profiles listed in `permissions.integrations`.
 
-It does **not** check `configKeys`, target rules beyond readability, or the integration profiles' own field rules;
+It does **not** check target rules beyond readability, or the integration profiles' own field rules;
 `homatic validate` and the app do. Test with the same config keys your manifest declares, and look at the app on
 the staging channel before asking for prod.
 
