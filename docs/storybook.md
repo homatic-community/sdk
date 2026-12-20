@@ -52,7 +52,8 @@ for (const s of stories) it(s.name, async () => { await renderStory(Card, s, { m
 ## The page
 
 - **Sidebar:** plugins and their stories; the URL hash (`#<plugin>/<story>`) links to one.
-- **Toolbar:** Light/Dark, language (the story's own, `en` or `hu`), width 390 or 600 pt, Replay.
+- **Toolbar:** Light/Dark, language (the story's own, `en` or `hu`), width 390 or 600 pt, Replay. A story's own
+  `theme` and `layout.width` win over Light/Dark and the width; the frame grows to fit a wider card.
 - **Card:** buttons and toggles work: they call the card's callbacks, and the card re-renders on every commit.
 - **Log:** the service calls and bridge requests (`ws`, `rest`, `subscribe`, `storage.set`) the card made. A
   rejected call the card doesn't catch shows as the app's error toast.

@@ -163,10 +163,14 @@ export function start(plugins: StorybookPlugin[], icons: IconPaths) {
       requestAnimationFrame(() => { queued = false; if (gen === generation) draw(p, r, error); });
     };
     const { name: _n, play, ...opts } = story;
+    // A story's own theme and card width win over the toolbar; the frame grows to fit a wider card.
+    const scheme = opts.theme?.colorScheme ?? settings.scheme;
+    document.documentElement.dataset.scheme = scheme;
+    stage.style.width = `${Math.max(settings.width, (opts.layout?.width ?? 0) + 32)}px`;
     const options: RenderOptions = {
       manifest: p.manifest,
       ...opts,
-      theme: { colorScheme: settings.scheme },
+      theme: { ...opts.theme, colorScheme: scheme },
       // The frame is the card's width; a story's own `layout` wins.
       layout: { width: settings.width - 32, viewportWidth: settings.width, viewportHeight: 844, ...(opts.layout ?? {}) },
       ...(settings.locale !== "story" ? { locale: { language: settings.locale, uses24h: true } } : {}),
