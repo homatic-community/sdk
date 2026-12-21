@@ -7,7 +7,8 @@
   "main": "./src/build.mjs",
   "exports": {
     ".": { "types": "./src/build.d.mts", "default": "./src/build.mjs" },
-    "./web": "./src/web/app.ts"
+    "./web": "./src/web/app.ts",
+    "./web/storybook.css": "./src/web/storybook.css"
   },
   "types": "./src/build.d.mts",
   "files": ["src", "README.md"],

@@ -171,7 +171,7 @@ Plain text. Children are strings; never rendered as markdown.
 
 Status: **stable** · since SDK 0.1 · children: none
 
-An icon by `prefix:name`. `mdi:*` uses the app's SF Symbol mapping; other sets (`phu:`, `fapro:`, …) draw from the host's icon sets, with a fallback glyph when unknown.
+An icon by `prefix:name`. `mdi:*` draws Material Design Icons 7.4 (the same glyphs in the app and the storybook); other sets (`phu:`, `fapro:`, …) draw from the host's icon sets, with a fallback glyph when unknown.
 
 | Prop | Type | Meaning |
 | --- | --- | --- |

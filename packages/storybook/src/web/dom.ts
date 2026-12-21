@@ -44,6 +44,46 @@ export function renderTree(r: Rendered, icons: IconPaths, interact: Interact | u
   return root;
 }
 
+/**
+ * Shares an overflowing HStack's width like SwiftUI rather than CSS flex: the least flexible children (a short "Fan"
+ * label, a value) get their full width first and only the longest ones are cut. CSS would shrink every child in
+ * proportion, truncating "Fan" to "F." next to a long name. Runs after the tree is in the page; parents first.
+ */
+export function fitRows(root: HTMLElement) {
+  for (const row of root.querySelectorAll<HTMLElement>(".hm-hstack:not(.hm-scroll)")) {
+    // Modals and overlays take no room in the row natively.
+    const kids = ([...row.children] as HTMLElement[]).filter((k) => !/^hm-modal/.test(k.className) && !["fixed", "absolute"].includes(getComputedStyle(k).position) && getComputedStyle(k).display !== "none");
+    if (kids.length < 2) continue;
+    const cs = getComputedStyle(row);
+    const gap = parseFloat(cs.columnGap) || 0;
+    const avail = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - gap * (kids.length - 1);
+    const fixed = (k: HTMLElement) => k.style.width !== "" || k.classList.contains("hm-icon") || k.classList.contains("hm-toggle");
+    const ideal = kids.map((k) => {
+      if (k.classList.contains("hm-spacer")) return parseFloat(getComputedStyle(k).minWidth) || 0;
+      if (fixed(k)) return k.getBoundingClientRect().width;
+      const { flex, width } = k.style;
+      k.style.flex = "none"; k.style.width = "max-content";
+      const w = k.getBoundingClientRect().width;
+      k.style.flex = flex; k.style.width = width;
+      return w;
+    });
+    if (ideal.reduce((a, b) => a + b, 0) <= avail + 0.5) continue;
+    let left = avail;
+    const flexible: number[] = [];
+    kids.forEach((k, i) => { if (k.classList.contains("hm-spacer") || fixed(k)) left -= ideal[i]!; else flexible.push(i); });
+    // A child never gets narrower than the widest fixed-size thing inside it (an icon, a framed stack); text can be cut.
+    const least = (k: HTMLElement) => Math.max(0, ...[...k.querySelectorAll<HTMLElement>(".hm-icon, .hm-toggle, [style*='width:']")].map((d) => d.getBoundingClientRect().width));
+    const mins = kids.map((k, i) => (flexible.includes(i) ? Math.min(least(k), ideal[i]!) : 0));
+    flexible.sort((a, b) => ideal[a]! - ideal[b]!);
+    flexible.forEach((i, n) => {
+      const rest = flexible.slice(n + 1).reduce((a, j) => a + mins[j]!, 0);
+      const w = Math.max(mins[i]!, Math.min(ideal[i]!, left / (flexible.length - n), left - rest));
+      left -= w;
+      kids[i]!.style.flex = `0 0 ${w}px`; kids[i]!.style.minWidth = "0";
+    });
+  }
+}
+
 function el(tag: string, cls: string): HTMLElement {
   const e = document.createElement(tag);
   e.className = cls;
@@ -100,6 +140,8 @@ function fill(e: HTMLElement, n: TreeNode, parent: string) {
 
 function greedy(n: TreeNode, axis: "HStack" | "VStack"): boolean {
   if (axis === "HStack" ? n.props.fillWidth === true : n.props.fillHeight === true) return true;
+  // A fixed frame wins over greedy content, like SwiftUI's .frame(width:height:).
+  if (num(n, axis === "HStack" ? "width" : "height") !== undefined) return false;
   // A card from the config is as wide as offered, like a card in the app's dashboard column.
   if (n.type === "ChildCard") return axis === "HStack";
   // Wrappers (a Pressable around a row, a ZStack layer) take their content's size, greedy or not.
@@ -356,7 +398,9 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       const mode = str(n, "mode") ?? "datetime";
       d.type = mode === "time" ? "time" : mode === "date" ? "date" : "datetime-local";
       d.className = "hm-input";
-      d.value = str(n, "value") ?? "";
+      // A value may carry more than the mode shows ("2026-06-15T07:30" for a date); browser inputs take only their slice.
+      const iso = str(n, "value") ?? "";
+      d.value = mode === "date" ? iso.slice(0, 10) : mode === "time" ? (iso.includes("T") ? iso.split("T")[1]! : iso).slice(0, 5) : iso.slice(0, 16);
       d.disabled = n.props.disabled === true || !interact;
       d.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
       d.addEventListener("change", () => interact?.pick(n, d.value));
@@ -447,7 +491,7 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       e = el("span", "hm-image");
       e.setAttribute("role", "img");
       e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
-      e.textContent = str(n, "entity") ?? str(n, "path") ?? "image";
+      e.textContent = str(n, "entity") ?? str(n, "path")?.split("/").pop() ?? "image";
       e.title = "Images are loaded by the host; the storybook shows a placeholder.";
       break;
     }
@@ -493,6 +537,11 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
   const w = num(n, "width"), ht = num(n, "height");
   if (w !== undefined) { e.style.width = `${w}px`; e.style.flex = "none"; }
   if (ht !== undefined) e.style.height = `${ht}px`;
+  // A fixed frame centres the stack's content in it, like the app's .frame(width:height:) (alignment .center).
+  if (ht !== undefined && e.classList.contains("hm-vstack")) e.style.justifyContent = "center";
+  if (w !== undefined && e.classList.contains("hm-hstack")) e.style.justifyContent = "center";
+  // A Pressable/Swipe wraps its content in a leading VStack that the frame then centres.
+  if (w !== undefined && (n.type === "Pressable" || n.type === "Swipe")) e.style.alignItems = "center";
   if (n.props.fillWidth === true) {
     // In a ZStack (a grid) a layer stretches with justify-self; in stacks along or across the flex axis.
     if (parent === "ZStack") e.style.justifySelf = "stretch";

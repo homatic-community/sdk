@@ -40,7 +40,7 @@ body {
 .sb-replay { background: var(--toggle-off); border-radius: 9px; padding: 6px 12px; }
 .sb-title { font-size: 20px; margin: 0 0 4px; }
 .sb-meta { color: var(--secondary); margin: 0 0 16px; }
-.sb-stage { position: relative; padding: 12px; background: var(--page); border: 1px dashed var(--line); border-radius: 12px; max-width: 100%; }
+.sb-stage { position: relative; padding: 15px; background: var(--page); border: 1px dashed var(--line); border-radius: 12px; max-width: 100%; }
 .sb-toast {
   position: absolute; left: 12px; right: 12px; bottom: -44px; padding: 8px 12px; border-radius: 12px; background: var(--error); color: #fff;
   font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none;
@@ -110,6 +110,8 @@ body {
 .hm-zstack { display: grid; }
 .hm-zstack > * { grid-area: 1 / 1; position: relative; }
 .hm-scroll { overflow: auto; }
+/* Like SwiftUI, a scroll view neither squeezes nor stretches its content along its axis (fillWidth has nothing to fill). */
+.hm-scroll.hm-hstack > * { flex: 0 0 auto !important; }
 .hm-scroll-bare { scrollbar-width: none; }
 .hm-pressable, .hm-swipe { cursor: pointer; user-select: none; touch-action: none; }
 .hm-pressable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -122,7 +124,7 @@ body {
 .hm-segmented { display: inline-flex; background: var(--toggle-off); border-radius: 9px; padding: 2px; }
 .hm-segment { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--primary); padding: 4px 10px; border-radius: 7px; }
 .hm-segment[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
-.hm-picker, .hm-input { font: inherit; color: var(--primary); background: var(--toggle-off); border: 0; border-radius: 8px; padding: 6px 8px; }
+.hm-picker, .hm-input { min-width: 0; font: inherit; color: var(--primary); background: var(--toggle-off); border: 0; border-radius: 8px; padding: 6px 8px; }
 .hm-progress { position: relative; display: block; align-self: stretch; height: 6px; border-radius: 999px; overflow: hidden; }
 .hm-progress-seg { position: absolute; top: 0; bottom: 0; opacity: 0.35; }
 .hm-progress-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
@@ -132,13 +134,17 @@ body {
 .hm-chart { display: block; align-self: stretch; height: 120px; }
 .hm-image {
   display: flex; align-items: center; justify-content: center; align-self: stretch; min-height: 80px; border-radius: 8px;
-  background: var(--toggle-off); color: var(--secondary); font-size: 12px;
+  background: var(--toggle-off); color: var(--secondary); font-size: 11px; text-align: center;
+  overflow: hidden; overflow-wrap: anywhere; padding: 2px; box-sizing: border-box;
 }
+/* A sized placeholder keeps its frame and its stack's alignment; the path text is clipped to it. */
+.hm-image[style*="height"] { min-height: 0; }
+.hm-image[style*="width"] { align-self: auto; }
 .hm-modal-closed { display: none; }
 .hm-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .hm-modal-sheet { background: var(--card); width: min(100%, 600px); max-height: 80%; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px; gap: 8px; }
 .hm-modal-head { display: flex; justify-content: space-between; align-items: center; align-self: stretch; }
-.hm-childcard { align-self: stretch; border: 1px dashed var(--line); border-radius: 12px; padding: 12px; color: var(--secondary); font-size: 13px; }
+.hm-childcard { align-self: stretch; border: 1px dashed var(--line); border-radius: 12px; padding: 12px; color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
 
 .hm-fillslider { position: relative; overflow: hidden; border-radius: 12px; background-color: var(--line); width: 100%; }
 .hm-fillslider-fill, .hm-fillslider-rest { position: absolute; top: 0; bottom: 0; }

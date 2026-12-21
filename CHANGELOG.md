@@ -54,6 +54,12 @@ Protocol 1 (unchanged).
   before, the toolbar overrode the theme and a wider card overflowed the frame.
 - `@homatic/testing` enforces `servicesFromConfig` and the never-granted service domains (`homeassistant.*`,
   `notify.*` from config, …) like the app; before, config-named services were always denied.
+- Storybook: an overflowing row shares its width like the app (short labels and values stay whole, the longest text
+  is cut) instead of shrinking every child in proportion; a fixed `width`/`height` wins over greedy content; a
+  scroll view neither squeezes nor stretches its content; sized image placeholders keep their frame.
+- Storybook: `mountStory()` and `./web/storybook.css` are exported, so other pages (the app's plugin gallery
+  checks) can render one story the same way.
+- Docs: `Icon` `mdi:*` draws Material Design Icons 7.4, the same glyphs in the app and the storybook.
 
 ## 0.2.0
 
