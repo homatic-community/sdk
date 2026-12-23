@@ -84,6 +84,7 @@ export const Progress = primitive("Progress");
 export const Path = primitive("Path");
 export const Chart = primitive("Chart");
 export const Image = primitive("Image");
+export const RadarMap = primitive("RadarMap");
 export const Modal = primitive("Modal");
 export const ChildCard = primitive("ChildCard");
 
@@ -106,6 +107,9 @@ export type ProgressProps = PrimitiveProps<"Progress">;
 export type PathProps = PrimitiveProps<"Path">;
 export type ChartProps = PrimitiveProps<"Chart">;
 export type ImageProps = PrimitiveProps<"Image">;
+export type RadarMapProps = PrimitiveProps<"RadarMap">;
+/** One entry of `RadarMap.markers`. */
+export type RadarMarker = NonNullable<RadarMapProps["markers"]>[number];
 export type ModalProps = PrimitiveProps<"Modal">;
 export type ChildCardProps = PrimitiveProps<"ChildCard">;
 /** One entry of `Chart.series`. */

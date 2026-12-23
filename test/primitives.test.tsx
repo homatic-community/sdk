@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import {
-  Chart, ChildCard, DatePicker, Image, Modal, Path, Picker, Pressable, Progress, ScrollView, Slider, Swipe, Text, TextField, VStack, ZStack,
+  Chart, ChildCard, DatePicker, Image, Modal, Path, Picker, Pressable, Progress, RadarMap, ScrollView, Slider, Swipe, Text, TextField, VStack, ZStack,
   arcPath, forceLayout, polylinePath, ringSegments, sankeyLayout,
 } from "@homatic/sdk";
 import { PLANNED_PRIMITIVES, PRIMITIVES } from "@homatic/sdk/internal";
-import type { JSONValue } from "@homatic/sdk";
+import { useRequest, type JSONValue } from "@homatic/sdk";
 import { SchemaError, checkProps, render } from "@homatic/testing";
 import { childCardConfig, childRowConfig, isColor, resolveConfigPath } from "../packages/testing/src/tree.ts";
 
@@ -102,6 +102,34 @@ describe("0.2 primitives", () => {
     }
     expect(checkProps("Path", { viewBox: "0 0 24 24" })).toBeUndefined();
     expect(checkProps("Path", { viewBox: "0 0 24" })).toMatch(/pattern/);
+  });
+
+  it("Image live and Frigate events; RadarMap props", () => {
+    expect(checkProps("Image", { entity: "camera.door", live: true })).toBeUndefined();
+    expect(checkProps("Image", { frigateEvent: "frigate/1734950000.123-abc12", frigateMedia: "clip" })).toBeUndefined();
+    for (const bad of ["1734950000.123-abc12", "a/b/c", "../x", "frigate/ab cd", "frigate/"]) expect(checkProps("Image", { frigateEvent: bad }), bad).toMatch(/pattern/);
+    expect(checkProps("Image", { frigateMedia: "gif" })).toMatch(/frigateMedia/);
+    expect(checkProps("RadarMap", { latitude: 47.5, longitude: 19.04, zoom: 7, colorScheme: "universalBlue", frames: 13, markers: [{ latitude: 47.5, longitude: 19, icon: "mdi:home", color: "accent" }] })).toBeUndefined();
+    expect(checkProps("RadarMap", { latitude: 91 })).toMatch(/out of range/);
+    expect(checkProps("RadarMap", { frames: 14 })).toMatch(/out of range/);
+    expect(checkProps("RadarMap", { markers: [{ latitude: 1 }] })).toBeDefined();
+  });
+
+  it("the mock enforces weatherRadar and returned Frigate events, like the app", async () => {
+    const Radar = () => <RadarMap homeMarker height={200} />;
+    await expect(render(Radar, { manifest: { permissions: {} } })).rejects.toThrow(/weatherRadar/);
+    await (await render(Radar, { manifest: { permissions: { weatherRadar: true } } })).settle();
+    function Events({ id }: { id?: string }) {
+      const r = useRequest<{ id: string }[]>("frigate", { type: "frigate/events/get", instance_id: "frigate", cameras: ["door"] });
+      const shown = id ?? r.data?.[0]?.id;
+      return <VStack>{shown ? <Image frigateEvent={`frigate/${shown}`} /> : <Text>…</Text>}</VStack>;
+    }
+    const integrations = { frigate: { ws: () => [{ id: "1.0-a", camera: "door" }] } };
+    const perms = { manifest: { permissions: { integrations: ["frigate"] } }, integrations };
+    const ok = await render(Events, perms);
+    await ok.settle();
+    expect(ok.find("Image").props.frigateEvent).toBe("frigate/1.0-a");
+    await expect((async () => { const r = await render(() => <Events id="2.0-b" />, perms); await r.settle(); })()).rejects.toThrow(/not returned/);
   });
 
   it("ChildCard takes only a path into the plugin's own config", async () => {

@@ -18,6 +18,7 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
 | [`storage`](#storage) | Small key/value data | experimental |
 | [`history`](#history) | History, statistics and logbook of readable entities | experimental (SDK 0.2) |
 | [`templates`](#templates) | Render HA templates written in the card config | experimental (SDK 0.2.1) |
+| [`weatherRadar`](#weather-radar) | Draw a `RadarMap` (the app loads RainViewer radar tiles) | experimental (SDK 0.2.2) |
 | [`entities.domains`](#entities) | Every entity of a domain / device class | experimental (SDK 0.2) |
 | [`integrations`](#integrations) | WS requests, events and REST of a supported integration | experimental |
 | [`entities.related`](#related-entities-planned) | Entities of the same device | planned |
@@ -116,6 +117,18 @@ something the user didn't ask for. HA renders it with the user's access: a templ
 user names in it, and the result is all the plugin sees. Each template is one live subscription (at most 8
 per card, rate-limited like every request); templates over 4096 characters are refused. Shown as its own
 consent line ("templates from this card's settings").
+
+## Weather radar
+
+```json
+"weatherRadar": true
+```
+
+Lets the card draw a [`RadarMap`](primitives.md#radarmap): the app (not the plugin) loads Apple Maps and
+RainViewer's past radar frames for the area shown. RainViewer sees the tile coordinates of that area and the
+device's IP address, never the Home Assistant instance or the user; the plugin never gets the map, the tiles
+or the home location (the default centre). Without the permission the app shows a placeholder (the mock fails
+the render). Shown as its own consent line ("weather radar from RainViewer").
 
 ## Actions
 
@@ -252,6 +265,20 @@ Consent text: “Read the vacuum map's calibration and rooms, and start room, zo
 | Service call | `dreame_vacuum.vacuum_clean_segment` | data: { entity_id: <allowed vacuum>, segments: int[] ≤ 32, repeats?: 1–3, suction_level?: 0–3, water_volume?: 1–3 } (must also be in `permissions.services`) |
 | Service call | `dreame_vacuum.vacuum_clean_zone` | data: { entity_id: <allowed vacuum>, zone: [x1, y1, x2, y2][] ≤ 5, repeats?: 1–3 } (must also be in `permissions.services`) |
 | Service call | `dreame_vacuum.vacuum_goto` | data: { entity_id: <allowed vacuum>, x: int, y: int } (must also be in `permissions.services`) |
+
+#### `frigate`
+
+Status: **experimental** · version 1 · since SDK 0.2.2 / app 0.2.x, not yet tried on a live install
+
+Frigate NVR events through the Frigate integration (blakeblackshear/frigate-hass-integration). Only cameras the card may read count: a camera entity granted through `sensitiveDomains: ["camera"]` whose `camera_name` and `client_id` attributes (set by the Frigate integration) name the Frigate camera and instance. Event lists are limited to those cameras; the app remembers the event ids it returned, and only those can be shown with `Image frigateEvent` (thumbnail, snapshot or clip, loaded by the app) or marked as favourites. PTZ goes through the plain `frigate.ptz` service on the granted camera.
+
+Consent text: “Read Frigate events (detections, snapshots and clips) of the cameras on this card, and mark them as favourites.”
+
+| Kind | Allowed | Validation |
+| --- | --- | --- |
+| WS request | `frigate/events/get` | fields: { instance_id, cameras: <granted Frigate camera names>[] ≤ 16, labels?: string[], zones?: string[], after?: epoch s, before?: epoch s, limit?: 1–100, has_clip?: bool, has_snapshot?: bool, favorites?: bool } → [{ id, camera, label, sub_label?, zones, start_time, end_time?, has_clip, has_snapshot, retain_indefinitely, top_score? }] (thumbnails stripped) |
+| WS request | `frigate/event/retain` | fields: { instance_id, event_id: <returned before>, retain: bool } → null |
+| WS request | `frigate/ptz/info` | fields: { instance_id, camera: <granted Frigate camera name> } → { features, presets } |
 
 <!-- /generated -->
 

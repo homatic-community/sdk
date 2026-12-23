@@ -491,8 +491,34 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       e = el("span", "hm-image");
       e.setAttribute("role", "img");
       e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
-      e.textContent = str(n, "entity") ?? str(n, "path")?.split("/").pop() ?? "image";
+      const ev = str(n, "frigateEvent");
+      e.textContent = ev ? `Frigate ${str(n, "frigateMedia") ?? "thumbnail"}: ${ev.split("/").pop()}`
+        : `${n.props.live === true ? "▶ Live: " : ""}${str(n, "entity") ?? str(n, "path")?.split("/").pop() ?? "image"}`;
       e.title = "Images are loaded by the host; the storybook shows a placeholder.";
+      break;
+    }
+    case "RadarMap": {
+      // The app draws Apple Maps + RainViewer; the storybook shows a labelled placeholder with the markers.
+      e = el("span", "hm-radarmap");
+      e.setAttribute("role", "img");
+      e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "weather radar");
+      const lat = num(n, "latitude"), lon = num(n, "longitude");
+      const where = lat !== undefined && lon !== undefined ? `${lat.toFixed(2)}, ${lon.toFixed(2)}` : "home";
+      const label = el("span", "hm-radarmap-label");
+      label.textContent = `Radar · ${where} · zoom ${num(n, "zoom") ?? 7} · ${num(n, "frames") ?? 5} frames · ${str(n, "mapStyle") ?? "auto"}`;
+      e.append(label);
+      const markers = arr<{ label?: string; color?: string }>(n, "markers") ?? [];
+      if (n.props.homeMarker === true) markers.unshift({ label: "Home" });
+      for (const [i, m] of markers.entries()) {
+        const dot = el("span", "hm-radarmap-marker");
+        dot.style.setProperty("--bg", css(m.color, "var(--accent)"));
+        dot.style.left = `${20 + ((i * 37) % 60)}%`; dot.style.top = `${30 + ((i * 23) % 45)}%`;
+        dot.title = m.label ?? "";
+        e.append(dot);
+      }
+      const ctl = [n.props.showPlayback === true && "⏯", n.props.showRecenter === true && "⌖", n.props.showRange === true && "◎", n.props.showScale === true && "⟷"].filter(Boolean).join(" ");
+      if (ctl) { const c = el("span", "hm-radarmap-controls"); c.textContent = ctl; e.append(c); }
+      e.title = "The app draws the radar map (Apple Maps + RainViewer); the storybook shows a placeholder.";
       break;
     }
     case "Modal": {

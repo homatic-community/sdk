@@ -75,6 +75,9 @@ export const PATH_D_PATTERN = "^[MLHVCQAZmlhvcqaz0-9eE.,+\\- \\n]*$";
  */
 export const CONFIG_PATH_PATTERN = "^([A-Za-z_][A-Za-z0-9_]{0,63}|\\[\"[^\"\\\\]{1,64}\"\\])(\\.[A-Za-z_][A-Za-z0-9_]{0,63}|\\[[0-9]{1,3}\\]|\\[\"[^\"\\\\]{1,64}\"\\])*$";
 
+/** `Image.frigateEvent`: `<instance_id>/<event_id>` (Frigate's MQTT client id and an event id like `1734950000.123-abc12`). */
+export const FRIGATE_EVENT_PATTERN = "^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9._-]{1,80}$";
+
 export const PRIMITIVES = {
   VStack: {
     status: "stable", since: "0.1", doc: "Lays children out vertically.", children: "nodes",
@@ -203,7 +206,7 @@ export const PRIMITIVES = {
         shape: { type: "array", maxItems: 8, items: { type: "color" } },
       },
       thickness: { kind: "number", min: 2, max: 480, doc: "Track thickness, in points (tall sliders as in bubble-card; up to a whole card's size, 0.2.1)." },
-      thumb: { kind: "boolean", doc: "Draw the knob (default true). Without it the track is a fill bar the finger drags, like slider-button-card (0.2.1)." },
+      thumb: { kind: "boolean", doc: "Draw the knob (default true). Without it the track is a fill bar the finger drags, like slider-button-card (0.2.2)." },
       disabled,
       accessibilityLabel: a11y,
       ...style,
@@ -361,6 +364,48 @@ export const PRIMITIVES = {
       path: { kind: "string", maxLength: 256, pattern: "^/local/(?!.*\\.\\.)[A-Za-z0-9._~/-]+$", doc: "A file under HA's `/local/` (no `..`, no escapes)." },
       contentMode: { kind: "enum", values: ["fit", "fill"], doc: "Scaling into the frame (default fit)." },
       refreshSeconds: { kind: "number", min: 0, max: 3600, doc: "Reload interval for camera snapshots (0 = never; host minimum 5)." },
+      live: { kind: "boolean", doc: "Plays a granted camera `entity`'s live stream (HLS, else MJPEG; muted) instead of snapshots (0.2.2)." },
+      frigateEvent: { kind: "string", maxLength: 160, pattern: FRIGATE_EVENT_PATTERN, doc: "A Frigate event `<instance_id>/<event_id>` the `frigate` profile returned to this card; shows `frigateMedia` instead of `entity`/`path` (0.2.2)." },
+      frigateMedia: { kind: "enum", values: ["thumbnail", "snapshot", "clip"], doc: "What of `frigateEvent` is shown: thumbnail (default), snapshot, or the clip played with controls (0.2.2)." },
+      accessibilityLabel: a11y,
+      ...style,
+    },
+  },
+  RadarMap: {
+    status: "experimental", since: "0.2.2",
+    doc: "A weather radar map the host draws (Apple Maps with RainViewer's past radar frames, animated). Needs manifest `permissions.weatherRadar`; without it the host shows a placeholder. The centre defaults to the Home Assistant home location, which the plugin never learns.",
+    children: "none",
+    props: {
+      latitude: { kind: "number", min: -90, max: 90, doc: "Map centre latitude (default: HA home; needs `longitude` too)." },
+      longitude: { kind: "number", min: -180, max: 180, doc: "Map centre longitude (default: HA home)." },
+      zoom: { kind: "number", min: 1, max: 12, doc: "Zoom level, web-map style (default 7; radar tiles stop at 7, the map keeps zooming)." },
+      mapStyle: { kind: "enum", values: ["auto", "light", "dark", "satellite", "hybrid"], doc: "Base map (default auto: follows light/dark mode)." },
+      colorScheme: { kind: "enum", values: ["original", "universalBlue", "titan", "twc", "meteored", "nexrad", "rainbow", "darkSky"], doc: "RainViewer colour scheme (default universalBlue; others where RainViewer still serves them)." },
+      smooth: { kind: "boolean", doc: "Smoothed radar (default true)." },
+      snow: { kind: "boolean", doc: "Show snow in its own colours." },
+      frames: { kind: "number", min: 1, max: 13, doc: "Past frames animated, newest last (default 5; 10 minutes apart)." },
+      frameMs: { kind: "number", min: 100, max: 5000, doc: "Delay between frames (default 500 ms)." },
+      restartMs: { kind: "number", min: 0, max: 10000, doc: "Pause on the newest frame before restarting (default 1000 ms)." },
+      startPaused: { kind: "boolean", doc: "Start paused on the newest frame (still refreshed as new radar arrives)." },
+      radarOpacity: { kind: "number", min: 0, max: 1, doc: "Radar layer opacity (default 1)." },
+      interactive: { kind: "boolean", doc: "Pan and pinch-zoom (default true; false = static map)." },
+      scroll: { kind: "boolean", doc: "Pan by dragging (default true; false keeps pinch-zoom so the page scrolls past the map)." },
+      homeMarker: { kind: "boolean", doc: "A marker on the HA home location." },
+      markers: { kind: "data", maxBytes: 2048, doc: "Extra markers (e.g. a granted person's position).", shape: {
+        type: "array", maxItems: 16,
+        items: {
+          type: "object", required: ["latitude", "longitude"],
+          properties: { latitude: { type: "number", min: -90, max: 90 }, longitude: { type: "number", min: -180, max: 180 }, icon: { type: "string", maxLength: 64 }, color: { type: "color" }, label: { type: "string", maxLength: 32 } },
+        },
+      } },
+      showPlayback: { kind: "boolean", doc: "Play/pause and step buttons." },
+      showProgress: { kind: "boolean", doc: "A frame timeline under the map (tap a segment to show that frame)." },
+      showZoom: { kind: "boolean", doc: "Zoom in/out buttons." },
+      showTimestamp: { kind: "boolean", doc: "The shown frame's time (default true)." },
+      showRecenter: { kind: "boolean", doc: "A button back to the configured centre and zoom." },
+      showScale: { kind: "boolean", doc: "A distance scale." },
+      showRange: { kind: "boolean", doc: "Range rings around the first marker, else the centre (50/100/150/200 km, or miles with `rangeUnit`)." },
+      rangeUnit: { kind: "enum", values: ["km", "mi"], doc: "Unit of the range rings (default km)." },
       accessibilityLabel: a11y,
       ...style,
     },
@@ -381,7 +426,7 @@ export const PRIMITIVES = {
     children: "none",
     props: {
       configPath: { kind: "string", maxLength: 256, pattern: CONFIG_PATH_PATTERN, doc: "Path into the card config, e.g. `cards[2]`, `card` or `states[\"Not home\"]`." },
-      as: { kind: "enum", values: ["card", "row"], doc: "What the subtree is: a card (default) or an entities-card row (0.2.1)." },
+      as: { kind: "enum", values: ["card", "row"], doc: "What the subtree is: a card (default) or an entities-card row (0.2.2)." },
       ...style,
     },
   },

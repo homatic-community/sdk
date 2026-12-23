@@ -4,6 +4,18 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.2 (unreleased)
+
+Protocol 1 (unchanged).
+
+**Added**
+- `Image live`: a granted camera's live stream (HLS, else MJPEG), drawn by the app's camera player.
+- `Image frigateEvent` / `frigateMedia` and the `frigate` integration profile (`frigate/events/get`,
+  `frigate/event/retain`, `frigate/ptz/info`) for Frigate NVR events of the card's cameras. The mock only shows
+  event ids the fake `frigate` integration returned.
+- `RadarMap`: a host-drawn weather radar (Apple Maps + RainViewer frames) behind the new manifest permission
+  `weatherRadar`.
+
 ## 0.2.1
 
 Protocol 1 (unchanged).

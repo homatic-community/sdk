@@ -232,6 +232,10 @@
           "type": "boolean",
           "description": "Home Assistant templates written in the card config (useTemplate). HA renders them with the user's access, so a template can show any entity the user names in it; the plugin can only point at its config, never send its own template. Shown as its own consent line."
         },
+        "weatherRadar": {
+          "type": "boolean",
+          "description": "Draw a RadarMap: the app loads Apple Maps and RainViewer radar tiles for the area shown (RainViewer sees that area, never who asks). Shown as its own consent line."
+        },
         "integrations": {
           "type": "array",
           "maxItems": 8,

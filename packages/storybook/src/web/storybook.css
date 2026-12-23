@@ -140,6 +140,18 @@ body {
 /* A sized placeholder keeps its frame and its stack's alignment; the path text is clipped to it. */
 .hm-image[style*="height"] { min-height: 0; }
 .hm-image[style*="width"] { align-self: auto; }
+.hm-radarmap {
+  position: relative; display: block; align-self: stretch; min-height: 200px; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(135deg, #9cc3a4 0%, #c9dcb4 40%, #7fb2d6 41%, #a7cbe3 100%); color: #1b1b1b; font-size: 11px;
+}
+.hm-radarmap::after {
+  content: ""; position: absolute; left: 30%; top: 20%; width: 45%; height: 55%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 60, 60, 0.7) 0%, rgba(255, 210, 0, 0.6) 35%, rgba(40, 160, 255, 0.45) 65%, transparent 72%);
+}
+.hm-radarmap[style*="height"] { min-height: 0; }
+.hm-radarmap-label { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.8); z-index: 1; }
+.hm-radarmap-controls { position: absolute; right: 6px; top: 6px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.8); z-index: 1; font-size: 14px; }
+.hm-radarmap-marker { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--bg); border: 2px solid #fff; z-index: 1; }
 .hm-modal-closed { display: none; }
 .hm-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .hm-modal-sheet { background: var(--card); width: min(100%, 600px); max-height: 80%; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px; gap: 8px; }

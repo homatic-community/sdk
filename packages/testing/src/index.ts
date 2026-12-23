@@ -27,6 +27,8 @@ export interface MockPermissions {
   servicesFromConfig?: { keys: string[] };
   /** `useTemplate`: render templates from the card config. */
   templates?: boolean;
+  /** `RadarMap` (the app loads RainViewer tiles). */
+  weatherRadar?: boolean;
   entities?: {
     fromConfig?: boolean;
     configKeys?: string[];
@@ -211,7 +213,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     commit(_r, ops) {
       // A rejected batch is the app's error state: the card stays broken, like there.
       if (errors.length) return;
-      try { tree.apply(ops); checkModals(); opts.onCommit?.(tree); } catch (e) { errors.push(e); opts.onCommit?.(tree, e); }
+      try { tree.apply(ops); checkModals(); checkHostMedia(); opts.onCommit?.(tree); } catch (e) { errors.push(e); opts.onCommit?.(tree, e); }
     },
     onError(_r, e) { errors.push(e); opts.onCommit?.(tree, e); },
   });
@@ -222,6 +224,17 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     const now = new Set(walk(tree.root, []).filter((n) => n.type === "Modal" && n.props.presented === true).map((n) => n.id));
     for (const id of now) if (!presented.has(id) && !gesture) throw new SchemaError("Modal: presented only right after a user interaction");
     presented = now;
+  }
+  // Like the app: a RadarMap needs `weatherRadar`, a Frigate image an event the `frigate` profile returned to
+  // this card (the app shows a placeholder; the mock fails so tests catch it).
+  const frigateEvents = new Set<string>();
+  function checkHostMedia() {
+    if (!opts.manifest?.permissions) return;
+    for (const n of walk(tree.root, [])) {
+      if (n.type === "RadarMap" && !opts.manifest.permissions.weatherRadar) throw new SchemaError("RadarMap: needs permissions.weatherRadar");
+      const ev = n.type === "Image" ? n.props.frigateEvent : undefined;
+      if (typeof ev === "string" && !frigateEvents.has(ev)) throw new SchemaError(`Image: frigateEvent ${ev} was not returned by the frigate profile`);
+    }
   }
   const storage = new SharedStorage({ ...(opts.storage ?? {}) });
   const store = new RootStore(storage);
@@ -351,7 +364,12 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
         case "ws": {
           const i = opts.integrations?.[String(p.profile)];
           if (!i?.ws || !profileAllowed(p.profile)) throw new HomaticError("EDENIED");
-          return await i.ws(p.message as Record<string, JSONValue>);
+          const m = p.message as Record<string, JSONValue>;
+          const res = await i.ws(m);
+          if (p.profile === "frigate" && m?.type === "frigate/events/get" && Array.isArray(res)) {
+            for (const e of res) if (e && typeof e === "object" && !Array.isArray(e) && typeof e.id === "string") frigateEvents.add(`${String(m.instance_id)}/${e.id}`);
+          }
+          return res;
         }
         case "rest": {
           const i = opts.integrations?.[String(p.profile)];

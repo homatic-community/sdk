@@ -78,7 +78,12 @@ step, scatter and heat strip, with thresholds and point selection (`onSelect`).
 ## Host-rendered content
 
 - `Image` shows what the host loads: a readable entity's picture (`entity_picture`, media artwork, a camera
-  snapshot if the camera is granted) or a `/local/…` file. Plugins never fetch images themselves.
+  snapshot if the camera is granted) or a `/local/…` file. Plugins never fetch images themselves. With `live`
+  a granted camera plays its live stream (HLS, else MJPEG, muted; paused off screen); `frigateEvent` shows a
+  Frigate event's thumbnail, snapshot or clip, for event ids the [`frigate`](permissions.md#frigate) profile
+  returned to this card.
+- `RadarMap` is a weather radar the host draws (Apple Maps + RainViewer frames, animated natively). It needs
+  `permissions.weatherRadar`; centred on the HA home location unless `latitude`/`longitude` are given.
 - `Modal` is a host sheet. It only opens right after a user tap in the card; when the user closes it,
   `onDismiss` fires and you set `presented` back to `false`.
 - `ChildCard` renders a card taken from the plugin's **own** config by path (`cards[2]`, `card`,
@@ -379,7 +384,7 @@ A native-owned slider: the host moves it under the finger, calls `onChange` thro
 | `trackStyle` | `"plain"` \| `"colorTemperature"` \| `"hue"` \| `"brightness"` \| `"gradient"` | Track drawing: plain, a light preset, or `gradient`. |
 | `gradient` | data `colour[≤8]` (≤ 512 B) | Colours of the `gradient` track, start to end. |
 | `thickness` | number (2–480) | Track thickness, in points (tall sliders as in bubble-card; up to a whole card's size, 0.2.1). |
-| `thumb` | boolean | Draw the knob (default true). Without it the track is a fill bar the finger drags, like slider-button-card (0.2.1). |
+| `thumb` | boolean | Draw the knob (default true). Without it the track is a fill bar the finger drags, like slider-button-card (0.2.2). |
 | `disabled` | boolean | Greys the control out and ignores input. |
 | `accessibilityLabel` | string (≤ 200) | VoiceOver label. |
 | `padding` | number (0–32) | Inner padding on all sides, in points. |
@@ -590,6 +595,56 @@ An image the host loads (plugins never fetch): a readable entity's picture (`ent
 | `path` | string (≤ 256, `^/local/(?!.*\.\.)[A-Za-z0-9._~/-]+$`) | A file under HA's `/local/` (no `..`, no escapes). |
 | `contentMode` | `"fit"` \| `"fill"` | Scaling into the frame (default fit). |
 | `refreshSeconds` | number (0–3600) | Reload interval for camera snapshots (0 = never; host minimum 5). |
+| `live` | boolean | Plays a granted camera `entity`'s live stream (HLS, else MJPEG; muted) instead of snapshots (0.2.2). |
+| `frigateEvent` | string (≤ 160, `^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9._-]{1,80}$`) | A Frigate event `<instance_id>/<event_id>` the `frigate` profile returned to this card; shows `frigateMedia` instead of `entity`/`path` (0.2.2). |
+| `frigateMedia` | `"thumbnail"` \| `"snapshot"` \| `"clip"` | What of `frigateEvent` is shown: thumbnail (default), snapshot, or the clip played with controls (0.2.2). |
+| `accessibilityLabel` | string (≤ 200) | VoiceOver label. |
+| `padding` | number (0–32) | Inner padding on all sides, in points. |
+| `background` | colour or `"none"` | Background fill, drawn at `backgroundOpacity`. |
+| `backgroundOpacity` | number (0–1) | Opacity of the background fill (default 0.15). |
+| `cornerRadius` | number (0–24) | Corner radius of the background and border, in points. |
+| `borderColor` | colour | Border colour (needs `borderWidth`). |
+| `borderWidth` | number (0–8) | Border width, in points. |
+| `width` | number (0–1000) | Fixed width, in points. |
+| `height` | number (0–1000) | Fixed height, in points. |
+| `fillWidth` | boolean | Take all the width offered. |
+| `fillHeight` | boolean | Take all the height offered. |
+| `offsetX` | number (-1000–1000) | Horizontal shift in points (doesn't affect layout; e.g. inside a ZStack). |
+| `offsetY` | number (-1000–1000) | Vertical shift in points (doesn't affect layout). |
+| `opacity` | number (0–1) | Opacity of the whole element. |
+
+### RadarMap
+
+Status: **experimental** · since SDK 0.2.2 · children: none
+
+A weather radar map the host draws (Apple Maps with RainViewer's past radar frames, animated). Needs manifest `permissions.weatherRadar`; without it the host shows a placeholder. The centre defaults to the Home Assistant home location, which the plugin never learns.
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| `latitude` | number (-90–90) | Map centre latitude (default: HA home; needs `longitude` too). |
+| `longitude` | number (-180–180) | Map centre longitude (default: HA home). |
+| `zoom` | number (1–12) | Zoom level, web-map style (default 7; radar tiles stop at 7, the map keeps zooming). |
+| `mapStyle` | `"auto"` \| `"light"` \| `"dark"` \| `"satellite"` \| `"hybrid"` | Base map (default auto: follows light/dark mode). |
+| `colorScheme` | `"original"` \| `"universalBlue"` \| `"titan"` \| `"twc"` \| `"meteored"` \| `"nexrad"` \| `"rainbow"` \| `"darkSky"` | RainViewer colour scheme (default universalBlue; others where RainViewer still serves them). |
+| `smooth` | boolean | Smoothed radar (default true). |
+| `snow` | boolean | Show snow in its own colours. |
+| `frames` | number (1–13) | Past frames animated, newest last (default 5; 10 minutes apart). |
+| `frameMs` | number (100–5000) | Delay between frames (default 500 ms). |
+| `restartMs` | number (0–10000) | Pause on the newest frame before restarting (default 1000 ms). |
+| `startPaused` | boolean | Start paused on the newest frame (still refreshed as new radar arrives). |
+| `radarOpacity` | number (0–1) | Radar layer opacity (default 1). |
+| `interactive` | boolean | Pan and pinch-zoom (default true; false = static map). |
+| `scroll` | boolean | Pan by dragging (default true; false keeps pinch-zoom so the page scrolls past the map). |
+| `homeMarker` | boolean | A marker on the HA home location. |
+| `markers` | data `({ latitude: number; longitude: number; icon?: string; color?: colour; label?: string })[≤16]` (≤ 2048 B) | Extra markers (e.g. a granted person's position). |
+| `showPlayback` | boolean | Play/pause and step buttons. |
+| `showProgress` | boolean | A frame timeline under the map (tap a segment to show that frame). |
+| `showZoom` | boolean | Zoom in/out buttons. |
+| `showTimestamp` | boolean | The shown frame's time (default true). |
+| `showRecenter` | boolean | A button back to the configured centre and zoom. |
+| `showScale` | boolean | A distance scale. |
+| `showRange` | boolean | Range rings around the first marker, else the centre (50/100/150/200 km, or miles with `rangeUnit`). |
+| `rangeUnit` | `"km"` \| `"mi"` | Unit of the range rings (default km). |
 | `accessibilityLabel` | string (≤ 200) | VoiceOver label. |
 | `padding` | number (0–32) | Inner padding on all sides, in points. |
 | `background` | colour or `"none"` | Background fill, drawn at `backgroundOpacity`. |
@@ -626,7 +681,7 @@ A card from the plugin's **own** config (e.g. `cards[2]`), rendered natively by 
 | Prop | Type | Meaning |
 | --- | --- | --- |
 | `configPath` | string (≤ 256, `^([A-Za-z_][A-Za-z0-9_]{0,63}|\["[^"\\]{1,64}"\])(\.[A-Za-z_][A-Za-z0-9_]{0,63}|\[[0-9]{1,3}\]|\["[^"\\]{1,64}"\])*$`) | Path into the card config, e.g. `cards[2]`, `card` or `states["Not home"]`. |
-| `as` | `"card"` \| `"row"` | What the subtree is: a card (default) or an entities-card row (0.2.1). |
+| `as` | `"card"` \| `"row"` | What the subtree is: a card (default) or an entities-card row (0.2.2). |
 | `padding` | number (0–32) | Inner padding on all sides, in points. |
 | `background` | colour or `"none"` | Background fill, drawn at `backgroundOpacity`. |
 | `backgroundOpacity` | number (0–1) | Opacity of the background fill (default 0.15). |

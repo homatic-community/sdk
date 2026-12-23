@@ -89,6 +89,22 @@
         { "service": "dreame_vacuum.vacuum_clean_zone", "data": "{ entity_id: <allowed vacuum>, zone: [x1, y1, x2, y2][] ≤ 5, repeats?: 1–3 }" },
         { "service": "dreame_vacuum.vacuum_goto", "data": "{ entity_id: <allowed vacuum>, x: int, y: int }" }
       ]
+    },
+    "frigate": {
+      "version": 1,
+      "status": "experimental",
+      "debugOnly": false,
+      "since": "SDK 0.2.2 / app 0.2.x, not yet tried on a live install",
+      "description": "Frigate NVR events through the Frigate integration (blakeblackshear/frigate-hass-integration). Only cameras the card may read count: a camera entity granted through `sensitiveDomains: [\"camera\"]` whose `camera_name` and `client_id` attributes (set by the Frigate integration) name the Frigate camera and instance. Event lists are limited to those cameras; the app remembers the event ids it returned, and only those can be shown with `Image frigateEvent` (thumbnail, snapshot or clip, loaded by the app) or marked as favourites. PTZ goes through the plain `frigate.ptz` service on the granted camera.",
+      "consent": "Read Frigate events (detections, snapshots and clips) of the cameras on this card, and mark them as favourites.",
+      "ws": [
+        { "type": "frigate/events/get", "fields": "{ instance_id, cameras: <granted Frigate camera names>[] ≤ 16, labels?: string[], zones?: string[], after?: epoch s, before?: epoch s, limit?: 1–100, has_clip?: bool, has_snapshot?: bool, favorites?: bool } → [{ id, camera, label, sub_label?, zones, start_time, end_time?, has_clip, has_snapshot, retain_indefinitely, top_score? }] (thumbnails stripped)" },
+        { "type": "frigate/event/retain", "fields": "{ instance_id, event_id: <returned before>, retain: bool } → null" },
+        { "type": "frigate/ptz/info", "fields": "{ instance_id, camera: <granted Frigate camera name> } → { features, presets }" }
+      ],
+      "events": [],
+      "rest": [],
+      "services": []
     }
   }
 }
