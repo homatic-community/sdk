@@ -625,7 +625,7 @@ A weather radar map the host draws (Apple Maps with RainViewer's past radar fram
 | `longitude` | number (-180–180) | Map centre longitude (default: HA home). |
 | `zoom` | number (1–12) | Zoom level, web-map style (default 7; radar tiles stop at 7, the map keeps zooming). |
 | `mapStyle` | `"auto"` \| `"light"` \| `"dark"` \| `"satellite"` \| `"hybrid"` | Base map (default auto: follows light/dark mode). |
-| `colorScheme` | `"original"` \| `"universalBlue"` \| `"titan"` \| `"twc"` \| `"meteored"` \| `"nexrad"` \| `"rainbow"` \| `"darkSky"` | RainViewer colour scheme (default universalBlue; others where RainViewer still serves them). |
+| `colorScheme` | `"original"` \| `"universalBlue"` \| `"titan"` \| `"twc"` \| `"meteored"` \| `"nexrad"` \| `"rainbow"` \| `"darkSky"` | RainViewer colour scheme (default universalBlue). Since 2025 RainViewer serves Universal Blue for every scheme; the others are kept for old configs. |
 | `smooth` | boolean | Smoothed radar (default true). |
 | `snow` | boolean | Show snow in its own colours. |
 | `frames` | number (1–13) | Past frames animated, newest last (default 5; 10 minutes apart). |

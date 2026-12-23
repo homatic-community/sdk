@@ -380,7 +380,7 @@ export const PRIMITIVES = {
       longitude: { kind: "number", min: -180, max: 180, doc: "Map centre longitude (default: HA home)." },
       zoom: { kind: "number", min: 1, max: 12, doc: "Zoom level, web-map style (default 7; radar tiles stop at 7, the map keeps zooming)." },
       mapStyle: { kind: "enum", values: ["auto", "light", "dark", "satellite", "hybrid"], doc: "Base map (default auto: follows light/dark mode)." },
-      colorScheme: { kind: "enum", values: ["original", "universalBlue", "titan", "twc", "meteored", "nexrad", "rainbow", "darkSky"], doc: "RainViewer colour scheme (default universalBlue; others where RainViewer still serves them)." },
+      colorScheme: { kind: "enum", values: ["original", "universalBlue", "titan", "twc", "meteored", "nexrad", "rainbow", "darkSky"], doc: "RainViewer colour scheme (default universalBlue). Since 2025 RainViewer serves Universal Blue for every scheme; the others are kept for old configs." },
       smooth: { kind: "boolean", doc: "Smoothed radar (default true)." },
       snow: { kind: "boolean", doc: "Show snow in its own colours." },
       frames: { kind: "number", min: 1, max: 13, doc: "Past frames animated, newest last (default 5; 10 minutes apart)." },
