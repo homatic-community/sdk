@@ -4,7 +4,7 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
-## 0.2.2 (unreleased)
+## 0.2.2
 
 Protocol 1 (unchanged).
 

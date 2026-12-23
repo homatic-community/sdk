@@ -1,6 +1,6 @@
 {
   "name": "@homatic/cli",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "homatic build / validate / pack / storybook.",
   "license": "MIT",
   "type": "module",
@@ -26,7 +26,7 @@
     "homatic": "./bin/homatic.mjs"
   },
   "dependencies": {
-    "@homatic/storybook": "0.2.1",
+    "@homatic/storybook": "0.2.2",
     "esbuild": "0.28.2"
   },
   "types": "./src/index.d.mts"

@@ -1,6 +1,6 @@
 {
   "name": "@homatic/renderer",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "React reconciler emitting the Homatic op protocol.",
   "license": "MIT",
   "type": "module",

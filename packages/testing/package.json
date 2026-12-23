@@ -1,6 +1,6 @@
 {
   "name": "@homatic/testing",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Render Homatic plugins in Node with a mock host.",
   "license": "MIT",
   "type": "module",
@@ -9,6 +9,6 @@
   "exports": { ".": "./src/index.ts" },
   "files": ["src", "README.md"],
   "repository": { "type": "git", "url": "https://github.com/homatic-community/sdk.git", "directory": "packages/testing" },
-  "dependencies": { "@homatic/renderer": "0.2.1", "@homatic/sdk": "0.2.1" },
+  "dependencies": { "@homatic/renderer": "0.2.2", "@homatic/sdk": "0.2.2" },
   "peerDependencies": { "react": "19.3.1" }
 }
