@@ -89,6 +89,10 @@ step, scatter and heat strip, with thresholds and point selection (`onSelect`).
 - `ChildCard` renders a card taken from the plugin's **own** config by path (`cards[2]`, `card`,
   `sections[0].cards[1]`), natively and with that card's own permissions. A path that doesn't lead to an object
   with a `type` renders nothing. Plugins can't create cards, only pick config subtrees (stacks, tabs, expanders).
+  `overrides` (SDK 0.2.3) lets a plugin fill in **templates the user wrote** (config-template-card's `${…}`): each
+  override replaces one string of the subtree that contains `${`. Overrides can't touch action keys
+  (`tap_action`, `perform_action`, `service`, `data`, `target`, …), can't add them, and can't name an entity the
+  card can't read; the app drops those.
 
 ## Reference
 
@@ -682,6 +686,7 @@ A card from the plugin's **own** config (e.g. `cards[2]`), rendered natively by 
 | --- | --- | --- |
 | `configPath` | string (≤ 256, `^([A-Za-z_][A-Za-z0-9_]{0,63}|\["[^"\\]{1,64}"\])(\.[A-Za-z_][A-Za-z0-9_]{0,63}|\[[0-9]{1,3}\]|\["[^"\\]{1,64}"\])*$`) | Path into the card config, e.g. `cards[2]`, `card` or `states["Not home"]`. |
 | `as` | `"card"` \| `"row"` | What the subtree is: a card (default) or an entities-card row (0.2.2). |
+| `overrides` | data `({ path: string; json: string })[≤128]` (≤ 32768 B) | Values (JSON) replacing **templated** strings of the subtree (0.2.3), for config-template-card: `path` is relative to `configPath` and must lead to a string containing `${`. The host drops an override that leads elsewhere, passes through an action key (`tap_action`, `action`, `perform_action`, `service`, `data`, `target`, …), holds such a key, or names an entity id the card can't read. |
 | `padding` | number (0–32) | Inner padding on all sides, in points. |
 | `background` | colour or `"none"` | Background fill, drawn at `backgroundOpacity`. |
 | `backgroundOpacity` | number (0–1) | Opacity of the background fill (default 0.15). |

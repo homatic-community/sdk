@@ -2,12 +2,12 @@ import { createElement, type ComponentType } from "react";
 import { createRenderer, isCallbackRef } from "@homatic/renderer";
 import { LIMITS, type Layout, type ActionConfig, type Area, type CalendarEvent, type Floor, type ForecastItem, type HassEntity, type HistoryPoint, type HostBridge, type JSONValue, type LogbookEntry, type RequestKind, type StatisticsPeriod, type StatisticsRow } from "@homatic/sdk";
 import { HomaticError, RootContext, RootStore, SharedStorage } from "@homatic/sdk/internal";
-import { OpTree, SchemaError, checkProps, childCardConfig, childRowConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode } from "./tree.ts";
+import { OpTree, SchemaError, applyChildOverrides, checkProps, childCardConfig, childRowConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode } from "./tree.ts";
 import { MOCK_NOW, startOfDay } from "./mock/core.ts";
 import { renderMockTemplate } from "./template.ts";
 import type { CalendarFixture, ForecastFixture, HistoryFixture, LogbookFixture, StatisticsFixture } from "./mock/data.ts";
 
-export { OpTree, SchemaError, checkProps, childCardConfig, childRowConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode };
+export { OpTree, SchemaError, applyChildOverrides, checkProps, childCardConfig, childRowConfig, isColor, resolveConfigPath, serialize, textOf, type TreeNode };
 export { mock } from "./mock/index.ts";
 export { renderMockTemplate };
 export type * from "./mock/index.ts";
@@ -34,6 +34,8 @@ export interface MockPermissions {
     configKeys?: string[];
     extra?: string[];
     sensitiveDomains?: string[];
+    /** Config paths holding entity id prefixes and the domains they grant (SDK 0.2.3). */
+    prefixes?: { keys: string[]; domains: string[] };
     /** Every entity of these domains (optionally one device class) is readable. */
     domains?: { domain: string; deviceClass?: string }[];
   };
@@ -143,8 +145,8 @@ export interface Rendered {
   dismiss(n: TreeNode): Promise<void>;
   /** Moves the host clock (`useNow`, relative windows) by `ms`. */
   advance(ms: number): Promise<void>;
-  /** The config subtree a ChildCard node shows and what the app renders for it (the `childCards` fixture). */
-  childCard(n: TreeNode): { path: string; card: Record<string, JSONValue>; text: string };
+  /** The config subtree a ChildCard node shows and what the app renders for it (the `childCards` fixture); `dropped`: overrides the app refuses. */
+  childCard(n: TreeNode): { path: string; card: Record<string, JSONValue>; text: string; dropped: string[] };
   setEntity(id: string, e: string | Partial<HassEntity>): Promise<void>;
   /** Resizes the card / screen (`useLayout`), like rotating the phone or a wider dashboard column. */
   setLayout(l: Partial<Layout>): Promise<void>;
@@ -193,6 +195,17 @@ function scanStrings(config: JSONValue, path: string): string[] {
     cur = next;
   }
   return cur.flatMap((v) => typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+}
+
+/**
+ * An entity id prefix from the config at `entities.prefixes.keys`, the way the app reads it: `jk_bms` or
+ * `sensor.jk_bms` (that domain only), at least 4 characters, lowercase letters, digits and `_`.
+ * Returns undefined for anything else (the value grants nothing).
+ */
+export function parseEntityPrefix(value: string): { domain?: string; prefix: string } | undefined {
+  const m = /^(?:([a-z_][a-z0-9_]*)\.)?([a-z0-9_]{4,200})$/.exec(value.trim());
+  if (!m) return undefined;
+  return { domain: m[1], prefix: m[2]!.endsWith("_") ? m[2]! : `${m[2]}_` };
 }
 
 const FORECAST_TYPES = ["daily", "hourly", "twice_daily"];
@@ -263,6 +276,13 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       granted.add(x);
     }
   }
+  // Entity id prefixes at `entities.prefixes.keys` (never sensitive domains, like the app).
+  const prefixGrants = (perms?.entities?.prefixes?.keys ?? []).flatMap((k) => scanStrings(config, k)).flatMap((v) => {
+    const p = parseEntityPrefix(v);
+    const allowed = (perms?.entities?.prefixes?.domains ?? []).filter((d) => !(SENSITIVE_DOMAINS as readonly string[]).includes(d));
+    if (!p) return [];
+    return (p.domain ? allowed.filter((d) => d === p.domain) : allowed).map((d) => `${d}.${p.prefix}`);
+  });
   const strict = !!perms?.entities;
   const profileReadable = (id: string) => (perms?.integrations ?? []).some((name) =>
     (name === "scheduler" && id.startsWith("switch.schedule_")) || (opts.integrations?.[name]?.readable ?? []).includes(id));
@@ -275,6 +295,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     const ent = perms!.entities!;
     if (ent.fromConfig && configRefs.has(e.entity_id)) return true;
     if ((ent.extra ?? []).includes(e.entity_id) || profileReadable(e.entity_id)) return true;
+    if (prefixGrants.some((p) => e.entity_id.startsWith(p) && e.entity_id.length > p.length)) return true;
     return (ent.domains ?? []).some((g) => g.domain === domain && !(SENSITIVE_DOMAINS as readonly string[]).includes(domain)
       && (g.deviceClass === undefined || g.deviceClass === e.attributes.device_class));
   }
@@ -611,12 +632,15 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
       if (n.props.as === "row") {
         const row = childRowConfig(config, path) as string | Record<string, JSONValue> | undefined;
         if (!row) throw new Error(`configPath "${path}" is not an entities row in the config`);
-        const card = typeof row === "string" ? { entity: row } : row;
-        return { path, card, text: opts.childCards?.[path] ?? `[row ${String(card.type ?? card.entity)}]` };
+        const base = typeof row === "string" ? { entity: row } : row;
+        const { config: card, dropped } = applyChildOverrides(base, n.props.overrides, (id) => readable(id));
+        return { path, card, dropped, text: opts.childCards?.[path] ?? `[row ${String(card.type ?? card.entity)}]` };
       }
-      const card = childCardConfig(config, path) as Record<string, JSONValue> | undefined;
-      if (!card) throw new Error(`configPath "${path}" is not a card in the config`);
-      return { path, card, text: opts.childCards?.[path] ?? `[${String(card.type)}]` };
+      const base = childCardConfig(config, path) as Record<string, JSONValue> | undefined;
+      if (!base) throw new Error(`configPath "${path}" is not a card in the config`);
+      const { config: card, dropped } = applyChildOverrides(base, n.props.overrides, (id) => readable(id));
+      if (typeof card.type !== "string") throw new Error(`configPath "${path}" has no card type after overrides`);
+      return { path, card, dropped, text: opts.childCards?.[path] ?? `[${String(card.type)}]` };
     },
     async setLayout(l) {
       store.apply({ layout: { ...store.layout, ...l } });

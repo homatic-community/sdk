@@ -156,6 +156,7 @@ body {
 .hm-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .hm-modal-sheet { background: var(--card); width: min(100%, 600px); max-height: 80%; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px; gap: 8px; }
 .hm-modal-head { display: flex; justify-content: space-between; align-items: center; align-self: stretch; }
+.hm-childcard-config { margin: 6px 0 0; white-space: pre-wrap; font: 11px ui-monospace, monospace; color: var(--primary); }
 .hm-childcard { align-self: stretch; border: 1px dashed var(--line); border-radius: 12px; padding: 12px; color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
 
 .hm-fillslider { position: relative; overflow: hidden; border-radius: 12px; background-color: var(--line); width: 100%; }

@@ -40,6 +40,13 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
 - `domains: [{ "domain": "sensor", "deviceClass": "battery" }]` (SDK 0.2) makes **every** entity of the domain
   (optionally of one device class) readable, for whole-home cards like a battery list or a status summary.
   It is its own consent line ("all battery sensors"). Sensitive domains can't be granted this way.
+- `prefixes: { "keys": ["prefix", "packs[].prefix"], "domains": ["sensor", "switch", "binary_sensor"] }` (SDK
+  0.2.3) is for cards that **build** entity ids from a device prefix the user writes, like jk-bms-card's
+  `prefix: jk_bms` → `sensor.jk_bms_total_voltage`, `switch.jk_bms_charging`. The value at each key is a prefix
+  (`jk_bms`, or `sensor.jk_bms` for that domain only; at least 4 characters of `a-z 0-9 _`), and every entity of
+  the listed domains whose object id starts with `<prefix>_` (or with the prefix itself when it ends in `_`, like
+  `sensor.pack_cell_voltage_`) is readable. Sensitive domains can't be granted this way. Its own consent line
+  ("entities starting with jk_bms_").
 - **Sensitive domains** (`lock`, `alarm_control_panel`, `camera`, `person`, `device_tracker`, `siren`,
   `calendar` (from SDK 0.2), and `cover` with device class garage/gate/door) are **dropped** from the config
   scan unless listed in `sensitiveDomains`:

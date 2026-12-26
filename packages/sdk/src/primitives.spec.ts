@@ -427,6 +427,11 @@ export const PRIMITIVES = {
     props: {
       configPath: { kind: "string", maxLength: 256, pattern: CONFIG_PATH_PATTERN, doc: "Path into the card config, e.g. `cards[2]`, `card` or `states[\"Not home\"]`." },
       as: { kind: "enum", values: ["card", "row"], doc: "What the subtree is: a card (default) or an entities-card row (0.2.2)." },
+      overrides: {
+        kind: "data", maxBytes: 32768,
+        shape: { type: "array", maxItems: 128, items: { type: "object", properties: { path: { type: "string", maxLength: 256, pattern: CONFIG_PATH_PATTERN }, json: { type: "string", maxLength: 8192 } }, required: ["path", "json"] } },
+        doc: "Values (JSON) replacing **templated** strings of the subtree (0.2.3), for config-template-card: `path` is relative to `configPath` and must lead to a string containing `${`. The host drops an override that leads elsewhere, passes through an action key (`tap_action`, `action`, `perform_action`, `service`, `data`, `target`, …), holds such a key, or names an entity id the card can't read.",
+      },
       ...style,
     },
   },

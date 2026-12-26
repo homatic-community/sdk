@@ -166,7 +166,7 @@ describe("0.2 primitives", () => {
     const config: Record<string, JSONValue> = { entities: ["light.a", { entity: "light.b", name: "B" }, { type: "divider" }, { name: "nothing" }, "not an id"] };
     function C({ i }: { i: number }) { return createElement("ChildCard", { configPath: `entities[${i}]`, as: "row" }); }
     const row = async (i: number) => { const r = await render(() => createElement(C, { i }), { config }); return r.childCard(r.find("ChildCard")); };
-    expect(await row(0)).toEqual({ path: "entities[0]", card: { entity: "light.a" }, text: "[row light.a]" });
+    expect(await row(0)).toEqual({ path: "entities[0]", card: { entity: "light.a" }, text: "[row light.a]", dropped: [] });
     expect((await row(1)).card).toEqual({ entity: "light.b", name: "B" });
     expect((await row(2)).text).toBe("[row divider]");
     await expect(row(3)).rejects.toThrow(/not an entities row/);

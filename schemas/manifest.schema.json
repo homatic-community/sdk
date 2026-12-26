@@ -170,6 +170,37 @@
               },
               "description": "Every entity of these domains (optionally only one device class) is readable, for whole-home cards like a battery list. Shown as its own consent line. Sensitive domains can't be granted this way."
             },
+            "prefixes": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys",
+                "domains"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?(\\.([A-Za-z_][A-Za-z0-9_-]{0,39}|\\*)(\\[\\])?){0,7}$"
+                  }
+                },
+                "domains": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(?!(lock|alarm_control_panel|camera|person|device_tracker|cover|siren|calendar)$)[a-z_]{2,32}$"
+                  }
+                }
+              },
+              "description": "Config paths holding entity id prefixes (SDK 0.2.3), for cards that build ids from a device prefix like `jk_bms` → `sensor.jk_bms_total_voltage`. Entities of `domains` whose object id starts with `<prefix>_` (or with the prefix when it ends in `_`) are readable. A prefix needs at least 4 characters; one written with a domain (`sensor.jk_bms`) grants only that domain. Sensitive domains can't be granted this way. Shown as its own consent line."
+            },
             "sensitiveDomains": {
               "type": "array",
               "maxItems": 8,

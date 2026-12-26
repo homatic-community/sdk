@@ -285,6 +285,43 @@ describe("Rendered interactions", () => {
     function C() { return createElement("ChildCard", { configPath: "cards[1]" }); }
     const config: Record<string, JSONValue> = { cards: [{ type: "tile", entity: "light.a" }, { type: "entities", entities: ["light.b"] }] };
     const r = await render(C, { config, childCards: { "cards[1]": "Entities: light.b" } });
-    expect(r.childCard(r.find("ChildCard"))).toEqual({ path: "cards[1]", card: (config.cards as JSONValue[])[1], text: "Entities: light.b" });
+    expect(r.childCard(r.find("ChildCard"))).toEqual({ path: "cards[1]", card: (config.cards as JSONValue[])[1], text: "Entities: light.b", dropped: [] });
+  });
+});
+
+describe("entity prefixes", () => {
+  it("entities.prefixes grants ids built from a config prefix, per domain, never sensitive domains", async () => {
+    const { useEntity } = await import("@homatic/sdk");
+    const ids = ["sensor.jk_bms_total_voltage", "switch.jk_bms_charging", "number.jk_bms_x", "sensor.jk_bmsx_other", "lock.jk_bms_door", "sensor.cell_v_1", "sensor.jkb_one"];
+    function C() {
+      return <Text>{ids.map((id) => useEntity(id).state).join(",")}</Text>;
+    }
+    const entities = mock.entities(...ids.map((id) => mock.sensor(id, 1)));
+    const permissions = { entities: { fromConfig: true, configKeys: ["entity"], prefixes: { keys: ["prefix", "packs[].prefix", "entities.cell_prefix"], domains: ["sensor", "switch", "lock"] } } };
+    const r = await render(C, { entities, manifest: { permissions }, config: { prefix: "jk_bms", packs: [{ prefix: "jkb" }], entities: { cell_prefix: "sensor.cell_v_" } } });
+    expect(r.text()).toBe("1,1,unavailable,unavailable,unavailable,1,unavailable");
+    const d = await render(C, { entities, manifest: { permissions }, config: { prefix: "switch.jk_bms" } });
+    expect(d.text()).toBe("unavailable,1,unavailable,unavailable,unavailable,unavailable,unavailable");
+  });
+});
+
+describe("ChildCard overrides", () => {
+  it("replace only templated strings, never actions or unreadable entities", async () => {
+    const { ChildCard } = await import("@homatic/sdk");
+    const o = (path: string, v: unknown) => ({ path, json: JSON.stringify(v) });
+    const overrides = [
+      o("type", "glance"), o("title", 3), o("entities[0].name", "Open"), o("entities[1]", "light.k"), o("entities[2].entity", "lock.door"),
+      o("tap_action.perform_action", "lock.unlock"), o("icon", "mdi:x"), o("entities[3]", [{ type: "button", tap_action: { action: "toggle" } }]), o("nope", 1),
+    ];
+    const config: Record<string, JSONValue> = { card: { type: "${A}", title: "${T}", icon: "mdi:plain", tap_action: { action: "perform-action", perform_action: "${S}" },
+      entities: [{ entity: "light.k", name: "${N}" }, "${E}", { entity: "${L}" }, "${R}"] } };
+    const r = await render(() => <ChildCard configPath="card" overrides={overrides} />, { config, entities: mock.entities(mock.light("light.k")),
+      manifest: { permissions: { entities: { fromConfig: true, configKeys: ["card.entities[].entity"] } } } });
+    const c = r.childCard(r.find("ChildCard"));
+    expect(c.card.type).toBe("glance");
+    expect(c.card.title).toBe(3);
+    expect(c.card.entities).toEqual([{ entity: "light.k", name: "Open" }, "light.k", { entity: "${L}" }, "${R}"]);
+    expect(c.card.icon).toBe("mdi:plain");
+    expect(c.dropped).toEqual(["entities[2].entity", "tap_action.perform_action", "icon", "entities[3]", "nope"]);
   });
 });

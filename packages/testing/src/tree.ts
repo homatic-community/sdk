@@ -186,6 +186,55 @@ export function childRowConfig(config: unknown, path: string): string | Record<s
   return typeof o.entity === "string" || typeof o.type === "string" ? o : undefined;
 }
 
+/** Keys a `ChildCard.overrides` value may not pass through or hold: actions stay as the user wrote them. */
+export const OVERRIDE_ACTION_KEYS = /(^|_)action$|^actions$|^perform_action$|^service(_data)?$|^data$|^target$|^confirmation$|^navigation_path$|^url(_path)?$/;
+const ENTITY_ID = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
+
+function overrideValueOk(v: unknown, readable: (id: string) => boolean, depth = 0): boolean {
+  if (depth > 12) return false;
+  if (typeof v === "string") return !ENTITY_ID.test(v) || readable(v);
+  if (Array.isArray(v)) return v.every((x) => overrideValueOk(x, readable, depth + 1));
+  if (v && typeof v === "object") {
+    return Object.entries(v).every(([k, x]) => !FORBIDDEN_KEYS.includes(k) && !OVERRIDE_ACTION_KEYS.test(k) && overrideValueOk(x, readable, depth + 1));
+  }
+  return true;
+}
+
+/**
+ * A ChildCard subtree with its `overrides` applied the way the app applies them (SDK 0.2.3): each `path` (relative
+ * to the subtree) must lead to a string containing `${` and stay out of action keys; the value (`json`) may not
+ * hold action keys or name an entity the card can't read. Overrides breaking a rule are dropped; the rest apply.
+ * Returns the new subtree and the paths that were dropped.
+ */
+export function applyChildOverrides<T>(sub: T, overrides: unknown, readable: (id: string) => boolean): { config: T; dropped: string[] } {
+  if (!Array.isArray(overrides) || overrides.length === 0) return { config: sub, dropped: [] };
+  const out = structuredClone(sub) as unknown;
+  const dropped: string[] = [];
+  for (const o of overrides as { path?: unknown; json?: unknown }[]) {
+    const path = typeof o?.path === "string" ? o.path : "";
+    const steps = matches(CONFIG_PATH_PATTERN, path) ? [...path.matchAll(/\["([^"\\]+)"\]|([A-Za-z_][A-Za-z0-9_]*)|\[([0-9]+)\]/g)] : [];
+    let value: unknown;
+    try { value = JSON.parse(String(o?.json)); } catch { dropped.push(path); continue; }
+    let parent: unknown = out, last: string | number | undefined, ok = steps.length > 0;
+    for (let i = 0; i < steps.length && ok; i++) {
+      const m = steps[i]!;
+      const key = m[1] ?? m[2];
+      if (last !== undefined) parent = (parent as Record<string | number, unknown>)[last];
+      if (key !== undefined) {
+        ok = !FORBIDDEN_KEYS.includes(key) && !OVERRIDE_ACTION_KEYS.test(key) && typeof parent === "object" && parent !== null && !Array.isArray(parent) && Object.hasOwn(parent, key);
+        last = key;
+      } else {
+        ok = Array.isArray(parent) && Number(m[3]) < parent.length;
+        last = Number(m[3]);
+      }
+    }
+    const current = ok ? (parent as Record<string | number, unknown>)[last!] : undefined;
+    if (!ok || typeof current !== "string" || !current.includes("${") || !overrideValueOk(value, readable)) { dropped.push(path); continue; }
+    (parent as Record<string | number, unknown>)[last!] = value;
+  }
+  return { config: out as T, dropped };
+}
+
 /** Applies op batches like the app does (and throws a `SchemaError` where the app would reject the batch). */
 export class OpTree {
   nodes = new Map<number, TreeNode>();

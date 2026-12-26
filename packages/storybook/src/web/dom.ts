@@ -38,7 +38,10 @@ export type IconPaths = Record<string, string>;
 /** iOS default spacing between stack children when `spacing` isn't set. */
 const DEFAULT_SPACING = 8;
 
+let rendered: Rendered | undefined;
+
 export function renderTree(r: Rendered, icons: IconPaths, interact: Interact | undefined): HTMLElement {
+  rendered = r;
   const root = el("div", "hm-root");
   for (const c of r.tree.root.children) root.append(node(c, "VStack", icons, interact));
   return root;
@@ -543,6 +546,16 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
       e = el("div", "hm-childcard");
       fill(e, n, parent);
       e.textContent = `${str(n, "as") === "row" ? "Row" : "Card"} from config: ${str(n, "configPath") ?? "?"}`;
+      // With overrides (config-template-card) show the config the app would render, templates applied.
+      if (Array.isArray(n.props.overrides) && rendered) {
+        try {
+          const c = rendered.childCard(n);
+          const pre = el("pre", "hm-childcard-config");
+          const json = JSON.stringify(c.card, null, 1).replace(/\n\s*/g, " ");
+          pre.textContent = (json.length > 700 ? `${json.slice(0, 700)}…` : json) + (c.dropped.length ? `\nrefused: ${c.dropped.join(", ")}` : "");
+          e.append(pre);
+        } catch (err) { e.append(` (${(err as Error).message})`); }
+      }
       break;
     }
     default:

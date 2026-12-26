@@ -4,6 +4,18 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.3 (unreleased)
+
+Protocol 1 (unchanged).
+
+**Added**
+- Manifest `permissions.entities.prefixes` (`keys`, `domains`): entity id prefixes from the card config, for cards
+  that build ids from a device prefix (jk-bms-card: `prefix: jk_bms` → `sensor.jk_bms_total_voltage`). Never
+  sensitive domains; prefixes need at least 4 characters. `@homatic/testing` exports `parseEntityPrefix`.
+- `ChildCard overrides`: JSON values replacing templated (`${…}`) strings of the child card's config, for
+  config-template-card. The app refuses overrides through or holding action keys and values naming entities the
+  card can't read. `@homatic/testing` exports `applyChildOverrides`; `childCard()` reports `dropped` paths.
+
 ## 0.2.2
 
 Protocol 1 (unchanged).
