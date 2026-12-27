@@ -61,9 +61,9 @@ refused. What each permission means is in [permissions.md](permissions.md).
 | `author.url` |  | string |  | pattern `^https://[^\s]{1,200}$` |
 | `license` | yes | string | SPDX license identifier, e.g. MIT or Apache-2.0. | pattern `^[A-Za-z0-9.+-]{2,40}$` |
 | `source` | yes | string | Public source URL (the plugin's folder in the plugins repo). | pattern `^https://[^\s]{1,200}$` |
-| `cardTypes` | yes | array of string | Lovelace card types this plugin renders, e.g. custom:homatic-hello-card. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
-| `rowTypes` |  | array of string | Entity-row types (an `entities` card row with `type: custom:…`) this plugin renders. The row gets the same root as a card; its config is the row config. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
-| `featureTypes` |  | array of string | Tile-card feature types (`features: [{ type: custom:… }]`) this plugin renders, below the tile with the tile's entity. | max 8 items, items: `^custom:[a-z0-9][a-z0-9-]{1,60}$` |
+| `cardTypes` | yes | array of string | Lovelace card types this plugin renders, e.g. custom:homatic-hello-card. | max 8 items, items: `^custom:[a-z0-9][a-z0-9_-]{1,60}$` |
+| `rowTypes` |  | array of string | Entity-row types (an `entities` card row with `type: custom:…`) this plugin renders. The row gets the same root as a card; its config is the row config. | max 8 items, items: `^custom:[a-z0-9][a-z0-9_-]{1,60}$` |
+| `featureTypes` |  | array of string | Tile-card feature types (`features: [{ type: custom:… }]`) this plugin renders, below the tile with the tile's entity. | max 8 items, items: `^custom:[a-z0-9][a-z0-9_-]{1,60}$` |
 | `sdk` | yes | string | SDK/runtime range the plugin was built for, e.g. ^0.2.0. | pattern `^[0-9.^~<>= ]+$`, max length 40 |
 | `permissions` | yes | object |  |  |
 | `permissions.entities` |  | object |  |  |
@@ -75,6 +75,9 @@ refused. What each permission means is in [permissions.md](permissions.md).
 | `permissions.entities.prefixes` |  | object | Config paths holding entity id prefixes (SDK 0.2.3), for cards that build ids from a device prefix like `jk_bms` → `sensor.jk_bms_total_voltage`. Entities of `domains` whose object id starts with `<prefix>_` (or with the prefix when it ends in `_`) are readable. A prefix needs at least 4 characters; one written with a domain (`sensor.jk_bms`) grants only that domain. Sensitive domains can't be granted this way. Shown as its own consent line. |  |
 | `permissions.entities.prefixes.keys` | yes | array of string |  | max 16 items, items: `^([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?(\.([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?){0,7}$` |
 | `permissions.entities.prefixes.domains` | yes | array of string |  | max 8 items, items: `^(?!(lock\|alarm_control_panel\|camera\|person\|device_tracker\|cover\|siren\|calendar)$)[a-z_]{2,32}$` |
+| `permissions.entities.devices` |  | object | Config paths holding Home Assistant device ids (SDK 0.2.4), for cards configured with a device like `printer: <device id>`. Entities of `domains` that belong to a named device are readable, and `useDevice(configPath)` lists them with their registry `translation_key`. Sensitive domains can't be granted this way. Shown as its own consent line. |  |
+| `permissions.entities.devices.keys` | yes | array of string |  | max 16 items, items: `^([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?(\.([A-Za-z_][A-Za-z0-9_-]{0,39}\|\*)(\[\])?){0,7}$` |
+| `permissions.entities.devices.domains` | yes | array of string |  | max 8 items, items: `^(?!(lock\|alarm_control_panel\|camera\|person\|device_tracker\|cover\|siren\|calendar)$)[a-z_]{2,32}$` |
 | `permissions.entities.sensitiveDomains` |  | array of `"lock"` \| `"alarm_control_panel"` \| `"camera"` \| `"person"` \| `"device_tracker"` \| `"cover"` \| `"siren"` \| `"calendar"` | Sensitive domains the plugin may read from the config (locks, alarms, cameras, people, trackers, garage/gate/door covers, sirens, calendars). Shown separately in consent. | max 8 items |
 | `permissions.services` |  | array of string | domain.service calls the plugin may make. Targets must be allowed entities. | max 64 items, items: `^[a-z_][a-z0-9_]{0,63}\.[a-z_][a-z0-9_]{0,63}$` |
 | `permissions.servicesFromConfig` |  | object | Config paths (same grammar as configKeys, `*` and `list[]` allowed) whose `domain.service` strings are also allowed (e.g. tap_action.perform_action). Dangerous domains are never granted. |  |

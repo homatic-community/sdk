@@ -36,6 +36,8 @@ export interface MockPermissions {
     sensitiveDomains?: string[];
     /** Config paths holding entity id prefixes and the domains they grant (SDK 0.2.3). */
     prefixes?: { keys: string[]; domains: string[] };
+    /** Config paths holding device ids and the domains of their entities that become readable (SDK 0.2.4). */
+    devices?: { keys: string[]; domains: string[] };
     /** Every entity of these domains (optionally one device class) is readable. */
     domains?: { domain: string; deviceClass?: string }[];
   };
@@ -46,6 +48,15 @@ export interface ActionRun { action: ActionConfig; entity?: string }
 
 /** An area fixture (`floor_id`/`icon` default to null). */
 export interface MockArea { area_id: string; name: string; floor_id?: string | null; icon?: string | null; entities: string[] }
+
+/** A device registry fixture for `useDevice` / `entities.devices`: its entities as ids or with registry data. */
+export interface MockDevice {
+  id: string;
+  name: string;
+  manufacturer?: string | null;
+  model?: string | null;
+  entities: (string | { entity_id: string; translation_key?: string | null; platform?: string })[];
+}
 
 /** A fake integration behind a profile name (what the app's integration profiles reach in Home Assistant). */
 export interface MockIntegration {
@@ -88,6 +99,8 @@ export interface RenderOptions {
   /** `useAreas` data (filtered to readable entities like the app does). */
   areas?: MockArea[];
   floors?: Floor[];
+  /** The device registry for `useDevice` and `entities.devices` grants. */
+  devices?: MockDevice[];
   /** The host's "now" (epoch ms or Date) for `useNow` and relative windows; default `mock.NOW`. `"live"`: the real clock. */
   now?: number | Date | "live";
   /**
@@ -283,6 +296,12 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     if (!p) return [];
     return (p.domain ? allowed.filter((d) => d === p.domain) : allowed).map((d) => `${d}.${p.prefix}`);
   });
+  // Entities of the devices whose ids the config holds at `entities.devices.keys` (never sensitive domains).
+  const deviceIds = new Set((perms?.entities?.devices?.keys ?? []).flatMap((k) => scanStrings(config, k)));
+  const deviceDomains = (perms?.entities?.devices?.domains ?? []).filter((d) => !(SENSITIVE_DOMAINS as readonly string[]).includes(d));
+  const deviceEntities = (d: MockDevice) => d.entities.map((e) => typeof e === "string" ? { entity_id: e } : e);
+  const deviceGrants = new Set((opts.devices ?? []).filter((d) => deviceIds.has(d.id))
+    .flatMap((d) => deviceEntities(d).map((e) => e.entity_id)).filter((id) => deviceDomains.includes(id.split(".")[0])));
   const strict = !!perms?.entities;
   const profileReadable = (id: string) => (perms?.integrations ?? []).some((name) =>
     (name === "scheduler" && id.startsWith("switch.schedule_")) || (opts.integrations?.[name]?.readable ?? []).includes(id));
@@ -296,6 +315,7 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     if (ent.fromConfig && configRefs.has(e.entity_id)) return true;
     if ((ent.extra ?? []).includes(e.entity_id) || profileReadable(e.entity_id)) return true;
     if (prefixGrants.some((p) => e.entity_id.startsWith(p) && e.entity_id.length > p.length)) return true;
+    if (deviceGrants.has(e.entity_id)) return true;
     return (ent.domains ?? []).some((g) => g.domain === domain && !(SENSITIVE_DOMAINS as readonly string[]).includes(domain)
       && (g.deviceClass === undefined || g.deviceClass === e.attributes.device_class));
   }
@@ -363,6 +383,15 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
           const t = p.target as Record<string, JSONValue> | undefined;
           const tid = t?.entity_id;
           if (perms && [tid].flat().some((x) => x !== undefined && !readable(x as JSONValue))) throw new HomaticError("EDENIED");
+          // Area/floor/label targets are denied; a device target only for a device granted by `entities.devices`.
+          if (perms) {
+            for (const o of [p.data, p.target]) {
+              if (!o || typeof o !== "object" || Array.isArray(o)) continue;
+              const r = o as Record<string, JSONValue>;
+              if (r.area_id !== undefined || r.floor_id !== undefined || r.label_id !== undefined) throw new HomaticError("EDENIED");
+              if (r.device_id !== undefined && [r.device_id].flat().some((d) => typeof d !== "string" || !deviceIds.has(d))) throw new HomaticError("EDENIED");
+            }
+          }
           const call: ServiceCall = { domain: String(p.domain), service: String(p.service), data: (p.data ?? {}) as Record<string, JSONValue>, target: p.target };
           calls.push(call);
           if (p.returnResponse === true) {
@@ -533,6 +562,19 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
             .filter((a) => a.entities.length > 0);
           const floors = (opts.floors ?? []).filter((f) => areas.some((a) => a.floor_id === f.floor_id));
           return { areas, floors } as unknown as JSONValue;
+        }
+        case "device": {
+          if (typeof p.configPath !== "string") fail("EINVALID");
+          if (perms && !perms.entities?.devices) fail("EDENIED");
+          const id = resolveConfigPath(config, p.configPath as string);
+          if (typeof id !== "string" || (perms && !deviceIds.has(id))) fail("EDENIED");
+          const d = (opts.devices ?? []).find((x) => x.id === id);
+          if (!d) throw new HomaticError("EFAILED");
+          const entities = deviceEntities(d)
+            .filter((e) => readable(e.entity_id))
+            .map((e) => ({ entity_id: e.entity_id, translation_key: e.translation_key ?? null, platform: e.platform ?? "unknown" }))
+            .sort((a, b) => a.entity_id < b.entity_id ? -1 : a.entity_id > b.entity_id ? 1 : 0);
+          return { id: d.id, name: d.name, manufacturer: d.manufacturer ?? null, model: d.model ?? null, entities } as unknown as JSONValue;
         }
       }
       throw new HomaticError("EINVALID");

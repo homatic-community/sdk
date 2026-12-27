@@ -257,6 +257,19 @@ const { data } = useAreas();
 Areas and floors holding at least one of the card's readable entities; `entities` lists only those. Other
 areas stay hidden.
 
+## useDevice
+
+```ts
+const { data } = useDevice("printer");   // config: { printer: <device id> }
+// data: { id, name, manufacturer, model, entities: { entity_id, translation_key, platform }[] }
+```
+
+SDK 0.2.4. The Home Assistant device whose id the card config holds at the path, for cards configured with a
+device instead of entities (the Bambu Lab cards). The path must be one of the manifest's `entities.devices.keys`
+(`EDENIED` otherwise); `entities` lists the device's entities of `entities.devices.domains`, which the card can read,
+with the integration's `translation_key`, so a card can find "the print progress sensor" without guessing ids.
+`EFAILED` when HA has no such device.
+
 ## useNow
 
 ```ts

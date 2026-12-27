@@ -4,6 +4,19 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.4 (unreleased)
+
+Protocol 1 (unchanged).
+
+**Added**
+- Manifest `permissions.entities.devices` (`keys`, `domains`) and `useDevice(configPath)`: cards configured with a
+  Home Assistant device id (the Bambu Lab cards: `printer: <device id>`) read that device's entities of the listed
+  domains and get them with their registry `translation_key` (request kind `device`). Never sensitive domains.
+  `@homatic/testing`: `devices` fixture (`MockDevice`).
+- A service call may name a `device_id` (in `data` or `target`) the card holds through `entities.devices`; other
+  device, area, floor and label targets stay denied (the mock now enforces those too).
+- `cardTypes`, `rowTypes` and `featureTypes` may contain `_` (`custom:ha-bambulab-print_status-card`).
+
 ## 0.2.3
 
 Protocol 1 (unchanged).

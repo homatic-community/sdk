@@ -594,6 +594,33 @@ export function useAreas(): RequestState<AreasData> {
   return useHostRequest("areas", {});
 }
 
+export interface DeviceEntity {
+  entity_id: string;
+  /** The integration's registry key for the entity (`print_progress`, `tray`), or null. */
+  translation_key: string | null;
+  /** The integration that created it (`bambu_lab`, `mqtt`). */
+  platform: string;
+}
+
+export interface DeviceInfo {
+  id: string;
+  name: string;
+  manufacturer: string | null;
+  model: string | null;
+  /** Readable entities of the device (domains of `entities.devices`), sorted by entity id. */
+  entities: DeviceEntity[];
+}
+
+/**
+ * The Home Assistant device whose id the card config holds at `configPath` (SDK 0.2.4), e.g. `printer: <device
+ * id>`. The path must be one of the manifest's `entities.devices.keys`; the entities listed are the device's
+ * entities of `entities.devices.domains`, which the card may read. `EDENIED` for other paths, `EFAILED` when HA has
+ * no such device. `data` is undefined while loading.
+ */
+export function useDevice(configPath: string | undefined | null): RequestState<DeviceInfo> {
+  return useHostRequest("device", typeof configPath === "string" && configPath ? { configPath } : null);
+}
+
 export interface EntityFilter {
   domain?: string | readonly string[];
   /** `area_id`; loads the areas (`useAreas`) once. */

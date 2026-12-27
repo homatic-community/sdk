@@ -32,7 +32,9 @@ export type RequestKind =
   /** `{action, entity_id?}` → `null`; a Lovelace action config, checked like the app's own tap actions */
   | "action"
   /** `{}` → `{areas: Area[], floors: Floor[]}`, only areas holding a readable entity */
-  | "areas";
+  | "areas"
+  /** `{configPath}` → `DeviceInfo` of the device id at that config path, only its readable entities (needs `entities.devices`, 0.2.4) */
+  | "device";
 
 /**
  * The plugin's only way out of its sandbox. In the app it is backed by the frozen `__host` object;

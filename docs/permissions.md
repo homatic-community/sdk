@@ -47,6 +47,11 @@ read looks `unavailable` with no attributes (the plugin can't tell "forbidden" f
   the listed domains whose object id starts with `<prefix>_` (or with the prefix itself when it ends in `_`, like
   `sensor.pack_cell_voltage_`) is readable. Sensitive domains can't be granted this way. Its own consent line
   ("entities starting with jk_bms_").
+- `devices: { "keys": ["printer"], "domains": ["sensor", "binary_sensor", "image", "button"] }` (SDK 0.2.4) is for
+  cards configured with a Home Assistant **device id** (`printer: 2f1c…`) instead of entities, like the Bambu Lab
+  cards. The device's entities of the listed domains are readable, and [`useDevice`](hooks.md#usedevice) lists
+  them with their registry `translation_key`. Only the device itself, not devices linked to it. Sensitive domains
+  can't be granted this way. Its own consent line ("the sensors and buttons of the device P1S").
 - **Sensitive domains** (`lock`, `alarm_control_panel`, `camera`, `person`, `device_tracker`, `siren`,
   `calendar` (from SDK 0.2), and `cover` with device class garage/gate/door) are **dropped** from the config
   scan unless listed in `sensitiveDomains`:
@@ -69,7 +74,8 @@ Settings → Community extensions shows each card's current set.
 - Exact `domain.service` names only, no wildcards.
 - Every call must target entities explicitly (`entity_id` in `data`, or `target: { entity_id }`), and every
   target must be readable by that card. Calls without a target are denied.
-- `area_id`, `device_id`, `label_id` and `floor_id` targets are denied. So are template strings (`{{`, `{%`)
+- `area_id`, `device_id`, `label_id` and `floor_id` targets are denied (SDK 0.2.4: a `device_id` is allowed when it is
+  a device the card holds through `entities.devices`, for services that take a device, like `bambu_lab.skip_objects`). So are template strings (`{{`, `{%`)
   anywhere in the service data.
 - **Never granted, even if listed** (as a direct service call; `homeassistant.toggle` in `services` still allows `useAction` toggles, see [Actions](#actions)): `homeassistant.*`, `hassio.*`, `shell_command.*`, `rest_command.*`,
   `pyscript.*`, `recorder.*`, `system_log.*`.

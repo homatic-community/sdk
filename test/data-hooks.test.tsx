@@ -305,6 +305,48 @@ describe("entity prefixes", () => {
   });
 });
 
+describe("devices", () => {
+  it("entities.devices grants a config device's entities of the listed domains; useDevice lists them", async () => {
+    const { useEntity, useDevice } = await import("@homatic/sdk");
+    const ids = ["sensor.p1s_print_progress", "image.p1s_cover_image", "button.p1s_pause", "camera.p1s_camera", "sensor.other_thing"];
+    function C() {
+      const d = useDevice("printer");
+      const states = ids.map((id) => useEntity(id).state).join(",");
+      return <Text>{d.error ? d.error.code : `${d.data?.model ?? "-"} ${d.data?.entities.map((e) => e.translation_key).join("/") ?? "-"} ${states}`}</Text>;
+    }
+    const entities = mock.entities(...ids.map((id) => mock.sensor(id, 1)));
+    const devices = [
+      { id: "dev1", name: "P1S", manufacturer: "Bambu Lab", model: "P1S", entities: [
+        { entity_id: "sensor.p1s_print_progress", translation_key: "print_progress", platform: "bambu_lab" },
+        { entity_id: "image.p1s_cover_image", translation_key: "cover_image", platform: "bambu_lab" },
+        "button.p1s_pause", { entity_id: "camera.p1s_camera", translation_key: "camera" }] },
+      { id: "dev2", name: "Other", entities: ["sensor.other_thing"] },
+    ];
+    const permissions = { entities: { devices: { keys: ["printer"], domains: ["sensor", "image", "camera"] } } };
+    const r = await render(C, { entities, devices, manifest: { permissions }, config: { printer: "dev1" } });
+    expect(r.text()).toBe("P1S cover_image/print_progress 1,1,unavailable,unavailable,unavailable");
+    expect(r.requests.at(-1)).toEqual({ kind: "device", payload: { configPath: "printer" } });
+    // A device id the config doesn't hold at a manifest key, no grant, or an unknown device.
+    const other = await render(() => { const d = useDevice("title"); return <Text>{d.error?.code ?? "ok"}</Text>; },
+      { entities, devices, manifest: { permissions }, config: { printer: "dev1", title: "dev2" } });
+    expect(other.text()).toBe("EDENIED");
+    const none = await render(C, { entities, devices, manifest: { permissions: { entities: { fromConfig: true } } }, config: { printer: "dev1" } });
+    expect(none.text()).toBe("EDENIED");
+    const missing = await render(C, { entities, devices, manifest: { permissions }, config: { printer: "dev9" } });
+    expect(missing.text()).toBe("EFAILED");
+    // Services may target the granted device by device_id (bambu_lab.skip_objects), never another device or an area.
+    const { useService } = await import("@homatic/sdk");
+    let call: (data: Record<string, JSONValue>) => Promise<void> = async () => {};
+    function S() { const svc = useService(); call = (data) => svc("bambu_lab", "skip_objects", data); return <Text>s</Text>; }
+    const sp = { ...permissions, services: ["bambu_lab.skip_objects"] };
+    const sv = await render(S, { entities, devices, manifest: { permissions: sp }, config: { printer: "dev1" } });
+    await call({ device_id: "dev1", objects: "1,2" });
+    expect(sv.calls).toEqual([{ domain: "bambu_lab", service: "skip_objects", data: { device_id: "dev1", objects: "1,2" }, target: undefined }]);
+    await expect(call({ device_id: "dev2", objects: "1" })).rejects.toMatchObject({ code: "EDENIED" });
+    await expect(call({ area_id: "kitchen", objects: "1" })).rejects.toMatchObject({ code: "EDENIED" });
+  });
+});
+
 describe("ChildCard overrides", () => {
   it("replace only templated strings, never actions or unreadable entities", async () => {
     const { ChildCard } = await import("@homatic/sdk");
