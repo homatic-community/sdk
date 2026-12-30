@@ -58,6 +58,10 @@ your `value` after a few seconds. A `TextField` with `keyboard="pin"` is secure 
 `onTapLocation` (`{x, y}` from 0 to 1 over the element: vacuum maps, floor plans) and `onSwipe` (`{direction}`:
 remote touchpads).
 
+`Pager` pages through its children the way the phone does: the host moves them under the finger and snaps, and
+slides on its own when you change `index` (pagination dots, auto-advance). Each page is laid out full width (or
+`1/pagesVisible` of it); report-only `Swipe` is for touchpads, not for carousels.
+
 ## Shapes and charts
 
 `Path` draws an SVG `d` subset (M/L/H/V/C/Q/A/Z, ≤ 8 KB) scaled from its `viewBox`. Use `trimStart`/`trimEnd`
@@ -353,6 +357,36 @@ Reports directional swipes over its children (touchpads, remotes).
 | --- | --- | --- |
 | `onSwipe` | callback → `{ direction: "up" | "down" | "left" | "right" }` | Called once per swipe. |
 | `onPress` | callback → `{}` | Called on a tap (e.g. touchpad select). |
+| `disabled` | boolean | Greys the control out and ignores input. |
+| `accessibilityLabel` | string (≤ 200) | VoiceOver label. |
+| `padding` | number (0–32) | Inner padding on all sides, in points. |
+| `background` | colour or `"none"` | Background fill, drawn at `backgroundOpacity`. |
+| `backgroundOpacity` | number (0–1) | Opacity of the background fill (default 0.15). |
+| `cornerRadius` | number (0–24) | Corner radius of the background and border, in points. |
+| `borderColor` | colour | Border colour (needs `borderWidth`). |
+| `borderWidth` | number (0–8) | Border width, in points. |
+| `width` | number (0–1000) | Fixed width, in points. |
+| `height` | number (0–1000) | Fixed height, in points. |
+| `fillWidth` | boolean | Take all the width offered. |
+| `fillHeight` | boolean | Take all the height offered. |
+| `offsetX` | number (-1000–1000) | Horizontal shift in points (doesn't affect layout; e.g. inside a ZStack). |
+| `offsetY` | number (-1000–1000) | Vertical shift in points (doesn't affect layout). |
+| `opacity` | number (0–1) | Opacity of the whole element. |
+
+### Pager
+
+Status: **experimental** · since SDK 0.2.5 · children: nodes
+
+A native-owned pager: each child is a page; the host moves the pages under the finger, snaps to one and calls `onIndexChange`. Pass the new `index` back; a changed `index` slides there.
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| `index` | number (0–100) | The current page (first visible one with `pagesVisible`). |
+| `onIndexChange` | callback → `{ index: number }` | Called once when a drag settles on another page. |
+| `axis` | `"horizontal"` \| `"vertical"` | Paging direction (default horizontal). |
+| `pagesVisible` | number (1–6) | Pages side by side (carousel); snaps one page at a time (default 1). |
+| `spacing` | number (0–64) | Gap between pages, in points. |
+| `loop` | boolean | Dragging past the last page continues with the first, and back (needs 2+ pages, `pagesVisible` 1). |
 | `disabled` | boolean | Greys the control out and ignores input. |
 | `accessibilityLabel` | string (≤ 200) | VoiceOver label. |
 | `padding` | number (0–32) | Inner padding on all sides, in points. |

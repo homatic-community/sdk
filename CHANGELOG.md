@@ -4,6 +4,15 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.5 (unreleased)
+
+Protocol 1 (unchanged).
+
+**Added**
+- `Pager` primitive: native-owned paging over its children (`index`, `onIndexChange`, `axis`, `pagesVisible`,
+  `spacing`, `loop`); the host moves the pages under the finger and slides to a changed `index`.
+  `@homatic/testing`: `page(node, index)`.
+
 ## 0.2.4
 
 Protocol 1 (unchanged).

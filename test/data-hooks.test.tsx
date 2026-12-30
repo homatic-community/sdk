@@ -256,6 +256,7 @@ describe("Rendered interactions", () => {
         createElement("Slider", { value: v, min: 0, max: 100, onChange: (e: { value: number }) => setV(e.value), onEnd: (e: { value: number }) => log.push(`end ${e.value}`) }),
         createElement("Pressable", { onLongPress: () => log.push("long"), onDoubleTap: () => log.push("double"), onTapLocation: (e: { x: number; y: number }) => log.push(`at ${e.x},${e.y}`) }, createElement("Text", {}, "map")),
         createElement("Swipe", { onSwipe: (e: { direction: string }) => log.push(`swipe ${e.direction}`) }, createElement("Text", {}, "pad")),
+        createElement("Pager", { index: 0, onIndexChange: (e: { index: number }) => log.push(`page ${e.index}`) }, createElement("Text", {}, "a"), createElement("Text", {}, "b")),
         createElement("TextField", { value: "", onSubmit: (e: { value: string }) => log.push(`submit ${e.value}`) }),
         createElement("Picker", { value: "a", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], onChange: (e: { value: string }) => log.push(`pick ${e.value}`) }),
         createElement("Modal", { presented: open, title: "T", onDismiss: () => { setOpen(false); log.push("dismiss"); } }, createElement("Text", {}, "sheet")),
@@ -267,12 +268,14 @@ describe("Rendered interactions", () => {
     const p = r.find("Pressable");
     await r.longPress(p); await r.doubleTap(p); await r.tapAt(p, 0.25, 0.5);
     await r.swipe(r.find("Swipe"), "left");
+    await r.page(r.find("Pager"), 1);
+    await expect(r.page(r.find("Pager"), 2)).rejects.toThrow(/0–1/);
     await r.type(r.find("TextField"), "1234", { submit: true });
     await r.pick(r.find("Picker"), "b");
     await r.press(r.find("Button"));
     expect(r.find("Modal").props.presented).toBe(true);
     await r.dismiss(r.find("Modal"));
-    expect(log).toEqual(["end 42", "long", "double", "at 0.25,0.5", "swipe left", "submit 1234", "pick b", "dismiss"]);
+    expect(log).toEqual(["end 42", "long", "double", "at 0.25,0.5", "swipe left", "page 1", "submit 1234", "pick b", "dismiss"]);
     await expect(r.tapAt(p, 2, 0)).rejects.toThrow(/0–1/);
   });
 

@@ -66,6 +66,7 @@ exactly what it wants. Results are downsampled to `maxPoints` and capped by the 
 | `type(node, text, { submit? })` | Type into a `TextField` (`onChange` with the whole text), optionally `onSubmit` |
 | `longPress(node)`, `doubleTap(node)`, `tapAt(node, x, y)` | `Pressable` gestures; `x`/`y` are 0–1 of its size |
 | `swipe(node, direction)` | A `Swipe` gesture: `"left" \| "right" \| "up" \| "down"` |
+| `page(node, index)` | A `Pager` drag settling on page `index` (`onIndexChange`) |
 | `select(node, { series, index })` | Scrub/tap a `Chart` point |
 | `dismiss(node)` | Close a `Modal` like a swipe-down (`onDismiss`) |
 | `advance(ms)` | Move the host clock (`useNow`, relative windows) |

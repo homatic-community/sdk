@@ -113,6 +113,14 @@ body {
 /* Like SwiftUI, a scroll view neither squeezes nor stretches its content along its axis (fillWidth has nothing to fill). */
 .hm-scroll.hm-hstack > * { flex: 0 0 auto !important; }
 .hm-scroll-bare { scrollbar-width: none; }
+.hm-pager { display: flex; align-self: stretch; scrollbar-width: none; overscroll-behavior: contain; }
+.hm-pager::-webkit-scrollbar { display: none; }
+.hm-pager-h { flex-direction: row; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
+.hm-pager-v { flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; }
+.hm-pager-off { overflow: hidden; }
+.hm-pager-drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.hm-page { flex: 0 0 auto; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.hm-pager-v > .hm-page { flex-basis: auto !important; height: 100%; }
 .hm-pressable, .hm-swipe { cursor: pointer; user-select: none; touch-action: none; }
 .hm-pressable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hm-slider { width: 100%; min-width: 120px; }

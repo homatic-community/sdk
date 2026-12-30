@@ -18,6 +18,8 @@ export interface Interact {
   pressStart(n: TreeNode): void;
   pressEnd(n: TreeNode): void;
   swipe(n: TreeNode, direction: SwipeDirection): void;
+  /** Pager `onIndexChange`. */
+  page(n: TreeNode, index: number): void;
   /** Slider release: `onChange` then `onEnd` with `value`. */
   slide(n: TreeNode, value: number): void;
   /** Picker / DatePicker `onChange`. */
@@ -85,6 +87,81 @@ export function fitRows(root: HTMLElement) {
       kids[i]!.style.flex = `0 0 ${w}px`; kids[i]!.style.minWidth = "0";
     });
   }
+}
+
+/** The page each Pager (by node id) last showed: the DOM is rebuilt on every render, the slide starts from there. */
+const pagerAt = new Map<number, number>();
+
+/**
+ * A scroll-snap strip like the host's paging ScrollView: wheel/trackpad/touch scroll natively, a mouse drags it, and
+ * a settled scroll on another page reports `onIndexChange`. No `loop` wrap on the web (the ends just stop).
+ */
+function pager(n: TreeNode, icons: IconPaths, interact: Interact | undefined): HTMLElement {
+  const vertical = str(n, "axis") === "vertical";
+  const per = Math.min(Math.max(Math.round(num(n, "pagesVisible") ?? 1), 1), 6);
+  const gap = num(n, "spacing") ?? 0;
+  const count = n.children.length;
+  const last = Math.max(count - per, 0);
+  const index = Math.min(Math.max(Math.round(num(n, "index") ?? 0), 0), last);
+  const e = el("div", vertical ? "hm-pager hm-pager-v" : "hm-pager hm-pager-h");
+  e.setAttribute("aria-label", str(n, "accessibilityLabel") ?? "");
+  e.style.gap = `${gap}px`;
+  for (const c of n.children) {
+    const page = el("div", "hm-page hm-vstack");
+    page.style.flexBasis = `calc((100% - ${gap * (per - 1)}px) / ${per})`;
+    page.append(node(c, "VStack", icons, interact));
+    e.append(page);
+  }
+  const off = n.props.disabled === true || !interact;
+  if (off) e.classList.add("hm-pager-off");
+  const step = () => (vertical ? (e.children[0] as HTMLElement | undefined)?.offsetHeight ?? 0 : (e.children[0] as HTMLElement | undefined)?.offsetWidth ?? 0) + gap;
+  const at = () => { const s = step(); return s > 0 ? Math.min(Math.max(Math.round((vertical ? e.scrollTop : e.scrollLeft) / s), 0), last) : index; };
+  const go = (k: number, smooth: boolean) => e.scrollTo({ [vertical ? "top" : "left"]: k * step(), behavior: smooth ? "smooth" : "instant" });
+  // After renderTree's caller put the tree in the page, before it's painted: jump to the previous page, slide to `index`.
+  queueMicrotask(() => {
+    if (vertical) e.style.height = `${Math.max(0, ...[...e.children].map((p) => (p.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0))}px`;
+    const from = Math.min(pagerAt.get(n.id) ?? index, last);
+    go(from, false);
+    if (from !== index) go(index, true);
+    pagerAt.set(n.id, index);
+  });
+  if (off) return e;
+  const settled = () => {
+    const k = at();
+    if (k === (pagerAt.get(n.id) ?? index)) return;
+    pagerAt.set(n.id, k);
+    interact!.page(n, k);
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  e.addEventListener("scroll", () => { clearTimeout(timer); timer = setTimeout(settled, 120); });
+  // A mouse doesn't drag a scroll container; do it by hand, then snap like the host (a short flick turns the page).
+  let drag: { p: number; s: number; id: number; moved: boolean } | undefined;
+  e.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType !== "mouse" || ev.button !== 0) return;
+    drag = { p: vertical ? ev.clientY : ev.clientX, s: vertical ? e.scrollTop : e.scrollLeft, id: ev.pointerId, moved: false };
+  });
+  e.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const d = (vertical ? ev.clientY : ev.clientX) - drag.p;
+    if (!drag.moved && Math.abs(d) < 6) return;
+    if (!drag.moved) { drag.moved = true; e.setPointerCapture(drag.id); e.classList.add("hm-pager-drag"); }
+    if (vertical) e.scrollTop = drag.s - d; else e.scrollLeft = drag.s - d;
+  });
+  const up = (ev: PointerEvent) => {
+    if (!drag) return;
+    const d = drag, moved = (vertical ? ev.clientY : ev.clientX) - d.p;
+    drag = undefined;
+    if (!d.moved) return;
+    e.classList.remove("hm-pager-drag");
+    const from = Math.round(d.s / Math.max(step(), 1));
+    const k = Math.abs(moved) > step() * 0.15 ? from + (moved < 0 ? 1 : -1) : from;
+    go(Math.min(Math.max(k, 0), last), true);
+    // The drag's own click must not press a control on the page.
+    e.addEventListener("click", (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
+  };
+  e.addEventListener("pointerup", up);
+  e.addEventListener("pointercancel", up);
+  return e;
 }
 
 function el(tag: string, cls: string): HTMLElement {
@@ -319,6 +396,11 @@ function node(n: TreeNode, parent: string, icons: IconPaths, interact: Interact 
           interact.swipe(n, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
         });
       }
+      break;
+    }
+    case "Pager": {
+      e = pager(n, icons, interact);
+      fill(e, n, parent);
       break;
     }
     case "Slider": {

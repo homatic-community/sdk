@@ -187,6 +187,22 @@ export const PRIMITIVES = {
       ...style,
     },
   },
+  Pager: {
+    status: "experimental", since: "0.2.5",
+    doc: "A native-owned pager: each child is a page; the host moves the pages under the finger, snaps to one and calls `onIndexChange`. Pass the new `index` back; a changed `index` slides there.",
+    children: "nodes",
+    props: {
+      index: { kind: "number", min: 0, max: 100, doc: "The current page (first visible one with `pagesVisible`)." },
+      onIndexChange: { kind: "callback", payload: "{ index: number }", doc: "Called once when a drag settles on another page." },
+      axis: { kind: "enum", values: ["horizontal", "vertical"], doc: "Paging direction (default horizontal)." },
+      pagesVisible: { kind: "number", min: 1, max: 6, doc: "Pages side by side (carousel); snaps one page at a time (default 1)." },
+      spacing: { kind: "number", min: 0, max: 64, doc: "Gap between pages, in points." },
+      loop: { kind: "boolean", doc: "Dragging past the last page continues with the first, and back (needs 2+ pages, `pagesVisible` 1)." },
+      disabled,
+      accessibilityLabel: a11y,
+      ...style,
+    },
+  },
   Slider: {
     status: "experimental", since: "0.2",
     doc: "A native-owned slider: the host moves it under the finger, calls `onChange` throttled while dragging and `onEnd` on release. Pass the new `value` back.",

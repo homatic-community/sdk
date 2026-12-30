@@ -152,6 +152,8 @@ export interface Rendered {
   /** Taps a Pressable at `x`,`y` (0–1 of its size; `onTapLocation`). */
   tapAt(n: TreeNode, x: number, y: number): Promise<void>;
   swipe(n: TreeNode, direction: "left" | "right" | "up" | "down"): Promise<void>;
+  /** Drags a Pager onto page `index` (`onIndexChange`), like a finger swipe settling there. */
+  page(n: TreeNode, index: number): Promise<void>;
   /** Scrubs/taps a Chart point (`onSelect`). */
   select(n: TreeNode, point: { series: number; index: number }): Promise<void>;
   /** Dismisses a Modal the way a swipe-down would (`onDismiss`). */
@@ -665,6 +667,11 @@ export async function render(Component: ComponentType, opts: RenderOptions = {})
     },
     async dragAt(n, x, y, phase) { renderer.dispatch(1, cb(n, "onDragLocation"), { x, y, phase }); await settle(); },
     async swipe(n, direction) { renderer.dispatch(1, cb(n, "onSwipe"), { direction }); await settle(); },
+    async page(n, index) {
+      if (!(Number.isInteger(index) && index >= 0 && index < Math.max(n.children.length, 1))) throw new Error(`page: index is 0–${n.children.length - 1}, got ${index}`);
+      renderer.dispatch(1, cb(n, "onIndexChange"), { index });
+      await settle();
+    },
     async select(n, point) { renderer.dispatch(1, cb(n, "onSelect"), point); await settle(); },
     async dismiss(n) { renderer.dispatch(1, cb(n, "onDismiss"), {}); await settle(); },
     async advance(ms) { now = store.clock() + ms; store.apply({}); renderer.flush(); await settle(); },

@@ -15,6 +15,7 @@ interface Interactions {
   pressStart(n: TreeNode): Promise<void>;
   pressEnd(n: TreeNode): Promise<void>;
   swipe(n: TreeNode, direction: SwipeDirection): Promise<void>;
+  page(n: TreeNode, index: number): Promise<void>;
   slide(n: TreeNode, value: number): Promise<void>;
   pick(n: TreeNode, value: string): Promise<void>;
   type(n: TreeNode, text: string, opts?: { submit?: boolean }): Promise<void>;
@@ -134,6 +135,7 @@ export function mountStory(root: HTMLElement, p: StorybookPlugin, story: Story, 
         pressStart: (n) => run("pressStart", n),
         pressEnd: (n) => run("pressEnd", n),
         swipe: (n, d) => run("swipe", n, d),
+        page: (n, i) => run("page", n, i),
         slide: (n, v) => run("slide", n, v),
         pick: (n, v) => run("pick", n, v),
         type: (n, v, submit) => run("type", n, v, { submit }),
