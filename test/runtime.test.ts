@@ -108,6 +108,18 @@ describe("cli", () => {
     expect(r.errors).toEqual([]);
   });
 
+  it("accepts cardChrome card / none and nothing else", () => {
+    const tmp = fs.mkdtempSync(path.join(root, "test/.tmp-"));
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(fixture, "manifest.json"), "utf8"));
+      fs.copyFileSync(path.join(fixture, "package.json"), path.join(tmp, "package.json"));
+      const run = (v: string) => { fs.writeFileSync(path.join(tmp, "manifest.json"), JSON.stringify({ ...m, cardChrome: v })); return validate(tmp).errors.join("\n"); };
+      expect(run("none")).not.toMatch(/cardChrome/);
+      expect(run("card")).not.toMatch(/cardChrome/);
+      expect(run("glass")).toMatch(/cardChrome/);
+    } finally { fs.rmSync(tmp, { recursive: true }); }
+  });
+
   it("rejects network, unknown profiles, scripts and ranges", () => {
     const tmp = fs.mkdtempSync(path.join(root, "test/.tmp-"));
     try {

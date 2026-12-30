@@ -42,6 +42,9 @@ refused. What each permission means is in [permissions.md](permissions.md).
   the plugin, with the row's config as `useConfig()` and the same permission rules as a card. `featureTypes`
   are tile-card features (`features: [{ type: custom:… }]`), rendered under the tile with the tile's entity
   readable. A plugin still lists at least one `cardTypes` entry.
+- `cardChrome: "none"` (SDK 0.2.6) drops the app's card background and padding around the plugin, for container
+  cards whose children are cards with their own frame (a swipe or stack card). `useLayout().width` is then the
+  full card width. Error states are still drawn in a card.
 - Changing `permissions` in an update makes the app ask the user again if the new set is larger
   ([permissions.md](permissions.md#updates-and-re-consent)).
 
@@ -64,6 +67,7 @@ refused. What each permission means is in [permissions.md](permissions.md).
 | `cardTypes` | yes | array of string | Lovelace card types this plugin renders, e.g. custom:homatic-hello-card. | max 8 items, items: `^custom:[a-z0-9][a-z0-9_-]{1,60}$` |
 | `rowTypes` |  | array of string | Entity-row types (an `entities` card row with `type: custom:…`) this plugin renders. The row gets the same root as a card; its config is the row config. | max 8 items, items: `^custom:[a-z0-9][a-z0-9_-]{1,60}$` |
 | `featureTypes` |  | array of string | Tile-card feature types (`features: [{ type: custom:… }]`) this plugin renders, below the tile with the tile's entity. | max 8 items, items: `^custom:[a-z0-9][a-z0-9_-]{1,60}$` |
+| `cardChrome` |  | `"card"` \| `"none"` | `card` (default): the app draws its card background and padding around the plugin. `none` (SDK 0.2.6): no frame, for container cards whose children are cards themselves (swipe, stack); the plugin's own content is drawn edge to edge. |  |
 | `sdk` | yes | string | SDK/runtime range the plugin was built for, e.g. ^0.2.0. | pattern `^[0-9.^~<>= ]+$`, max length 40 |
 | `permissions` | yes | object |  |  |
 | `permissions.entities` |  | object |  |  |

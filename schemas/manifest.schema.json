@@ -101,6 +101,14 @@
       },
       "description": "Tile-card feature types (`features: [{ type: custom:… }]`) this plugin renders, below the tile with the tile's entity."
     },
+    "cardChrome": {
+      "type": "string",
+      "enum": [
+        "card",
+        "none"
+      ],
+      "description": "`card` (default): the app draws its card background and padding around the plugin. `none` (SDK 0.2.6): no frame, for container cards whose children are cards themselves (swipe, stack); the plugin's own content is drawn edge to edge."
+    },
     "sdk": {
       "type": "string",
       "maxLength": 40,

@@ -25,7 +25,7 @@ interface Interactions {
 
 export interface StorybookPlugin {
   id: string;
-  manifest: { name?: string; version?: string; description?: string } & NonNullable<RenderOptions["manifest"]>;
+  manifest: { name?: string; version?: string; description?: string; cardChrome?: "card" | "none" } & NonNullable<RenderOptions["manifest"]>;
   Component: ComponentType;
   stories: Story[];
 }
@@ -45,7 +45,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
  * Shared by the built-in page and the Storybook preview. `dispose` unmounts the card. */
 export function mountStory(root: HTMLElement, p: StorybookPlugin, story: Story, settings: Settings, icons: IconPaths): { dispose(): void } {
   const stage = h("div", "sb-stage");
-  const card = h("div", "hm-card");
+  // `cardChrome: "none"`: the app draws no card around the plugin (container cards).
+  const bare = p.manifest.cardChrome === "none";
+  const card = h("div", bare ? "hm-card hm-card-bare" : "hm-card");
   const toast = h("div", "sb-toast");
   const log = h("section", "sb-log");
   const config = h("details", "sb-config");
@@ -83,8 +85,8 @@ export function mountStory(root: HTMLElement, p: StorybookPlugin, story: Story, 
   document.documentElement.dataset.scheme = scheme;
   // Like the app: the card is the window less 16 pt margins, and useLayout().width is its content width (less the
   // card's 12 pt padding), 334 in a 390 window. A story's own layout.width sizes the card around that content.
-  const contentWidth = opts.layout?.width ?? settings.width - 56;
-  stage.style.width = `${Math.max(contentWidth, 40) + 56}px`;
+  const contentWidth = opts.layout?.width ?? settings.width - (bare ? 32 : 56);
+  stage.style.width = `${Math.max(contentWidth, 40) + (bare ? 32 : 56)}px`;
   const options: RenderOptions = {
     manifest: p.manifest,
     ...opts,

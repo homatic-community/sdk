@@ -4,6 +4,15 @@ All SDK packages share one version. While the SDK is 0.x, a minor bump (0.1 → 
 [docs/versioning.md](docs/versioning.md). Each entry lists **Breaking**, **Added**, **Fixed** and the protocol
 version.
 
+## 0.2.6 (unreleased)
+
+Protocol 1 (unchanged).
+
+**Added**
+- Manifest `cardChrome`: `"none"` asks the app not to draw its card background and padding around the plugin, for
+  container cards (swipe, stack) whose children are cards themselves. Default `"card"`. The storybook draws it the
+  same way.
+
 ## 0.2.5
 
 Protocol 1 (unchanged).
