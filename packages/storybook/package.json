@@ -1,6 +1,6 @@
 {
   "name": "@homatic/storybook",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "A web storybook for Homatic plugins: their cards in named scenarios, against a mock host.",
   "license": "MIT",
   "type": "module",
@@ -14,9 +14,9 @@
   "files": ["src", "README.md"],
   "repository": { "type": "git", "url": "https://github.com/homatic-community/sdk.git", "directory": "packages/storybook" },
   "dependencies": {
-    "@homatic/renderer": "0.2.4",
-    "@homatic/sdk": "0.2.4",
-    "@homatic/testing": "0.2.4",
+    "@homatic/renderer": "0.2.5",
+    "@homatic/sdk": "0.2.5",
+    "@homatic/testing": "0.2.5",
     "@mdi/js": "7.4.47",
     "esbuild": "0.28.2"
   },
